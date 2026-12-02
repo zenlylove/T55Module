@@ -56,7 +56,7 @@
         </div>
         <div>
           <div class="label">Task & Definition of Done</div>
-          <ul class="tasklist">${m.tasks.map((t) => `<li><b>${t.id}</b> ${esc(t.title)}<span class="due">hạn ${wd(t.due)} ${fmtDate(t.due)}</span>
+          <ul class="tasklist">${m.tasks.map((t) => `<li><b>${t.id}</b> ${esc(t.title)}${t.status ? ` <span class="small">${{ done: "✅", doing: "🟡", todo: "⬜" }[t.status]}</span>` : ""}${t.note ? `<div class="small muted">${esc(t.note)}</div>` : ""}<span class="due">hạn ${wd(t.due)} ${fmtDate(t.due)}</span>
             <details><summary>DoD</summary><ul>${t.dod.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details></li>`).join("")}</ul>
         </div>
       </div>
@@ -153,7 +153,15 @@
       ghCache = { issues: issues.filter((i) => !i.pull_request), pulls, commits };
       render(ghCache);
     } catch (e) {
-      ["#resultsBox", "#progressBox", "#prBox", "#commitBox"].forEach((s) => ($(s).innerHTML = `<span class="err">${esc(e.message)}</span>`));
+      // Repo đội để private (hoặc hết lượt gọi API): vẫn hiện tiến độ lead ghi trong data.js
+      render({ issues: [], pulls: [], commits: [] });
+      const why = /404/.test(e.message)
+        ? `Repo <b>${esc(D.REPO)}</b> đang để private nên trang công khai không đọc được issue/PR. Bên dưới là tiến độ lead cập nhật trong trang; issue, PR và phiếu chọn module xem trực tiếp trên GitHub (cần đăng nhập, là thành viên repo).`
+        : esc(e.message);
+      const note = `<p class="callout small">${why} <a target="_blank" href="https://github.com/${esc(D.REPO)}/issues">Mở issue ↗</a></p>`;
+      $("#progressBox").insertAdjacentHTML("afterbegin", note);
+      $("#resultsBox").innerHTML = note;
+      ["#prBox", "#commitBox"].forEach((s) => ($(s).innerHTML = `<span class="muted small">Không đọc được (repo private).</span> <a target="_blank" href="https://github.com/${esc(D.REPO)}/pulls">Mở trên GitHub ↗</a>`));
     }
   }
   $$("[data-refresh]").forEach((b) => b.addEventListener("click", () => loadGitHub(true)));
@@ -209,6 +217,7 @@
 
     // progress
     const taskIssues = issues.filter((i) => /^\[(M[1-5]|L)(\.\d+)?\]/.test(i.title));
+    const ST = { done: "✅ xong", doing: "🟡 đang làm", todo: "⬜ chưa bắt đầu" };
     const due = Object.fromEntries(D.MODULES.flatMap((m) => m.tasks.map((t) => [t.id, t.due])));
     const today = todayISO();
     $("#progressBox").innerHTML = D.MODULES.map((m) => {
@@ -219,19 +228,19 @@
         const n = Math.max(all, 1); total += n; done += i.state === "closed" ? n : ck;
       });
       const missing = m.tasks.filter((t) => !its.some((i) => i.title.startsWith(`[${t.id}]`)));
-      total += missing.length;
+      total += missing.length; done += missing.reduce((s, t) => s + (t.status === "done" ? 1 : t.status === "doing" ? 0.5 : 0), 0);
       const pct = total ? Math.round((100 * done) / total) : 0;
       const owners = [...new Set(its.flatMap((i) => (i.assignees || []).map((a) => a.login)))];
       return `<div class="card" style="margin-bottom:12px;border-left:5px solid ${m.color}">
         <div class="mod-head"><h3><span style="color:${m.color}">${m.id}</span> · ${esc(m.role)}</h3><span class="small muted">${owners.length ? owners.map((o) => "@" + esc(o)).join(", ") : "chưa assign"}</span></div>
-        <div class="bar"><i style="width:${pct}%;background:${m.color}"></i></div><div class="small muted">${pct}% (theo DoD đã tick và issue đã đóng)</div>
+        <div class="bar"><i style="width:${pct}%;background:${m.color}"></i></div><div class="small muted">${pct}% (theo DoD đã tick, issue đã đóng, và trạng thái lead ghi cho task chưa có issue)</div>
         <table class="tbl small">${its.map((i) => {
           const tid = (i.title.match(/^\[((?:M\d|L)(?:\.\d+)?)\]/) || [])[1];
           const late = i.state === "open" && due[tid] && due[tid] < today;
           return `<tr><td><a href="${esc(i.html_url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</td>
             <td class="${i.state === "closed" ? "st-closed" : late ? "st-late" : "st-open"}">${i.state === "closed" ? "✅ xong" : late ? "⛔ trễ hạn" : "🟡 đang làm"}</td>
             <td>${due[tid] ? fmtDate(due[tid]) : ""}</td></tr>`;
-        }).join("")}${missing.map((t) => `<tr><td class="muted">${t.id} ${esc(t.title)}</td><td class="muted">⬜ chưa tạo issue</td><td>${fmtDate(t.due)}</td></tr>`).join("")}</table></div>`;
+        }).join("")}${missing.map((t) => t.status ? `<tr><td>${t.id} ${esc(t.title)}${t.note ? `<div class="small muted">${esc(t.note)}</div>` : ""}</td><td class="${t.status === "done" ? "st-closed" : "st-open"}">${ST[t.status]}</td><td>${fmtDate(t.due)}</td></tr>` : `<tr><td class="muted">${t.id} ${esc(t.title)}</td><td class="muted">⬜ chưa tạo issue</td><td>${fmtDate(t.due)}</td></tr>`).join("")}</table>${m.fixed && D.TRAIN_STATUS ? `<p class="small"><a target="_blank" href="${esc(D.TRAIN_STATUS)}">📈 Trạng thái train trên máy GPU (tự cập nhật mỗi giờ)</a></p>` : ""}</div>`;
     }).join("");
 
     $("#prBox").innerHTML = pulls.length ? `<table class="tbl small">${pulls.map((p) =>

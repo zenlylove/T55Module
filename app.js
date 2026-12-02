@@ -4,6 +4,8 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const MOD = Object.fromEntries(D.MODULES.map((m) => [m.id, m]));
+  const CHOOSABLE = D.MODULES.filter((m) => !m.fixed);
+  const CHOOSERS = D.MEMBERS.filter((n) => n !== D.LEAD);
   const fmtDate = (iso) => { const [y, m, d] = iso.split("-"); return `${d}/${m}`; };
   const WD = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
   const wd = (iso) => WD[new Date(iso + "T00:00:00+07:00").getDay()];
@@ -26,11 +28,8 @@
   $("#countdown").innerHTML = `<span class="small">Nộp trước 12h ${fmtDate(D.DEADLINE)}</span><b>${Math.max(left, 0)} ngày</b>`;
   $$(".repo").forEach((e) => (e.innerHTML = `<a href="${ghBase}" target="_blank">${esc(D.REPO)}</a>`));
 
-  // ---------- overview pipeline ----------
-  $("#pipeline").innerHTML = D.MODULES.map((m, i) =>
-    `${i ? '<div class="arrow">→</div>' : ""}<div class="pipe" style="border-top-color:${m.color}">
-      <div class="id" style="color:${m.color}">${m.id} · ${esc(m.role)}</div>
-      <div class="t">${esc(m.name)}</div><div class="o">Ra: ${esc(m.outputs)}</div></div>`).join("");
+  // ---------- overview go/no-go ----------
+  $("#gonogo").innerHTML = D.GO_NOGO.map((x) => `<tr><th>${esc(x.k)}</th><td>${esc(x.v)}</td></tr>`).join("");
 
   // ---------- module cards ----------
   const stars = (n) => "●".repeat(n) + "○".repeat(5 - n);
@@ -65,8 +64,8 @@
 
   // ---------- choose form ----------
   const f = $("#chooseForm");
-  f.name.innerHTML = `<option value="">— chọn —</option>` + D.MEMBERS.map((n) => `<option>${esc(n)}</option>`).join("");
-  const modOpts = `<option value="">— chọn —</option>` + D.MODULES.map((m) => `<option value="${m.id}">${m.id} · ${esc(m.role)}</option>`).join("");
+  f.name.innerHTML = `<option value="">— chọn —</option>` + CHOOSERS.map((n) => `<option>${esc(n)}</option>`).join("");
+  const modOpts = `<option value="">— chọn —</option>` + CHOOSABLE.map((m) => `<option value="${m.id}">${m.id} · ${esc(m.role)}</option>`).join("");
   f.nv1.innerHTML = modOpts; f.nv2.innerHTML = modOpts;
   $("#skillInputs").innerHTML = Object.entries(D.SKILLS).map(([k, label]) => `
     <div class="skillrow"><span>${esc(label)}</span><span class="dots">${[1, 2, 3, 4, 5].map((v) =>
@@ -100,7 +99,7 @@
     const m = MOD[d.nv1];
     const cur = f.approach.value;
     f.approach.innerHTML = m ? m.approaches.map((a) => `<option ${a.name === cur ? "selected" : ""}>${esc(a.name)}</option>`).join("") : `<option value="">(chọn NV1 trước)</option>`;
-    const ranked = D.MODULES.map((m) => [m, fitScore(d.skills, m)]).sort((a, b) => b[1] - a[1]);
+    const ranked = CHOOSABLE.map((m) => [m, fitScore(d.skills, m)]).sort((a, b) => b[1] - a[1]);
     $("#fitHint").innerHTML = ranked.map(([m, s]) => `<div class="fit"><span style="width:150px"><b style="color:${m.color}">${m.id}</b> ${esc(m.role.split(" ")[0])}</span>
       <div class="bar"><i style="width:${s * 20}%;background:${m.color}"></i></div><span>${s.toFixed(1)}</span></div>`).join("");
     if (d.name && d.nv1 && d.nv2) $("#issuePreview").textContent = (({ title, body }) => `# ${title}\n\n${body}`)(issueOf(formData()));
@@ -170,11 +169,11 @@
   }
 
   function bestAssignment(choices) {
-    const people = Object.values(choices);
+    const people = Object.values(choices).filter((p) => p.name !== D.LEAD);
     if (!people.length) return null;
     const score = (p, m) => (p.nv1 === m.id ? 6 : p.nv2 === m.id ? 3 : 0) + fitScore(p.skills, m);
     let best = { s: -1, a: null };
-    const mods = D.MODULES;
+    const mods = CHOOSABLE;
     const rec = (i, used, acc, s) => {
       if (i === people.length) { if (s > best.s) best = { s, a: [...acc] }; return; }
       mods.forEach((m, j) => { if (!used[j]) { used[j] = 1; acc.push([people[i], m, score(people[i], m)]); rec(i + 1, used, acc, s + score(people[i], m)); acc.pop(); used[j] = 0; } });
@@ -188,6 +187,7 @@
     const ch = parseChoices(issues);
     const rows = D.MEMBERS.map((n) => {
       const c = ch[n];
+      if (n === D.LEAD) return `<tr><td><b>${esc(n)}</b></td><td><span class="pill" style="background:${MOD.L.color}">L</span></td><td colspan="4" class="muted">Lead: giữ cố định module L (${esc(MOD.L.role)})</td></tr>`;
       if (!c) return `<tr><td>${esc(n)}</td><td colspan="5" class="muted">chưa gửi</td></tr>`;
       return `<tr><td><b>${esc(n)}</b><br><span class="small muted">@${esc(c.gh)}</span></td>
         <td><span class="pill" style="background:${MOD[c.nv1]?.color}">${esc(c.nv1)}</span></td>
@@ -195,20 +195,20 @@
         <td class="small">${esc(c.approach)}</td><td class="small">${esc(c.hours)}</td>
         <td class="small">${esc(c.note)}<br><a href="${esc(c.url)}" target="_blank">issue ↗</a></td></tr>`;
     }).join("");
-    const count = D.MODULES.map((m) => {
+    const count = CHOOSABLE.map((m) => {
       const a = Object.values(ch).filter((c) => c.nv1 === m.id).length, b = Object.values(ch).filter((c) => c.nv2 === m.id).length;
       return `<span class="badge" style="border:1px solid ${m.color}"><b style="color:${m.color}">${m.id}</b> NV1: ${a} · NV2: ${b}</span>`;
     }).join(" ");
-    $("#resultsBox").innerHTML = `<p>${Object.keys(ch).length}/${D.MEMBERS.length} người đã gửi. ${count}</p>
+    $("#resultsBox").innerHTML = `<p>${CHOOSERS.filter((n) => ch[n]).length}/${CHOOSERS.length} người đã gửi. ${count}</p>
       <table class="tbl"><tr><th>Thành viên</th><th>NV1</th><th>NV2</th><th>Hướng đi</th><th>Giờ/ngày</th><th>Ghi chú</th></tr>${rows}</table>`;
     const best = bestAssignment(ch);
     $("#assignBox").innerHTML = best ? `<table class="tbl"><tr><th>Thành viên</th><th>Module đề xuất</th><th>Khớp</th><th>Điểm</th></tr>${best.a.map(([p, m, s]) =>
       `<tr><td>${esc(p.name)}</td><td><b style="color:${m.color}">${m.id}</b> · ${esc(m.role)}</td>
        <td>${p.nv1 === m.id ? "✅ NV1" : p.nv2 === m.id ? "🟡 NV2" : "⚠️ ngoài nguyện vọng"}</td><td>${s.toFixed(1)}</td></tr>`).join("")}</table>
-       ${best.a.length < D.MODULES.length ? `<p class="muted small">Còn module chưa có người, chờ đủ ${D.MEMBERS.length} người gửi.</p>` : ""}` : "Chưa có ai gửi.";
+       ${best.a.length < CHOOSABLE.length ? `<p class="muted small">Còn module chưa có người, chờ đủ ${CHOOSERS.length} người gửi.</p>` : ""}` : "Chưa có ai gửi.";
 
     // progress
-    const taskIssues = issues.filter((i) => /^\[M[1-5](\.\d+)?\]/.test(i.title));
+    const taskIssues = issues.filter((i) => /^\[(M[1-5]|L)(\.\d+)?\]/.test(i.title));
     const due = Object.fromEntries(D.MODULES.flatMap((m) => m.tasks.map((t) => [t.id, t.due])));
     const today = todayISO();
     $("#progressBox").innerHTML = D.MODULES.map((m) => {
@@ -226,7 +226,7 @@
         <div class="mod-head"><h3><span style="color:${m.color}">${m.id}</span> · ${esc(m.role)}</h3><span class="small muted">${owners.length ? owners.map((o) => "@" + esc(o)).join(", ") : "chưa assign"}</span></div>
         <div class="bar"><i style="width:${pct}%;background:${m.color}"></i></div><div class="small muted">${pct}% (theo DoD đã tick và issue đã đóng)</div>
         <table class="tbl small">${its.map((i) => {
-          const tid = (i.title.match(/^\[(M\d(?:\.\d+)?)\]/) || [])[1];
+          const tid = (i.title.match(/^\[((?:M\d|L)(?:\.\d+)?)\]/) || [])[1];
           const late = i.state === "open" && due[tid] && due[tid] < today;
           return `<tr><td><a href="${esc(i.html_url)}" target="_blank">#${i.number}</a> ${esc(i.title)}</td>
             <td class="${i.state === "closed" ? "st-closed" : late ? "st-late" : "st-open"}">${i.state === "closed" ? "✅ xong" : late ? "⛔ trễ hạn" : "🟡 đang làm"}</td>

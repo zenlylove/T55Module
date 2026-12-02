@@ -12,7 +12,7 @@
     <div>
       <div class="eyebrow">Đội A-055 · Đề tài N1-01A · Giảm thao tác tay</div>
       <h1>Pre-label cuboid bằng model 3D pretrained</h1>
-      <p class="sub">CenterPoint (A: pretrained · B: tự train) + offboard refinement → nhãn nháp trong CVAT 3D local → người sửa và duyệt → đo thời gian, % giữ/sửa/xoá, IoU 3D → Go/No-go. Không API ngoài.</p>
+      <p class="sub">Detector LiDAR pretrained có sẵn (CenterPoint · TransFusion-L, chọn theo chi phí sửa) + ngưỡng/TTA + offboard refinement → nhãn nháp trong CVAT 3D local → người sửa và duyệt → đo thời gian, % giữ/sửa/xoá, IoU 3D → Go/No-go. Không API ngoài.</p>
     </div>
     <div class="countdown" id="countdown"></div>
   </div>
@@ -33,14 +33,14 @@
 <section id="overview" class="page">
   <h2>Phương án đã chốt</h2>
   <div class="callout">
-    <b>Một câu:</b> Hai detector CenterPoint (<b>A</b>: checkpoint có sẵn, đúng đề bài · <b>B</b>: đội tự train, chứng minh pipeline train lại được khi thay bằng dữ liệu công ty), cộng <b>offboard refinement</b> (tracking và tinh chỉnh theo quỹ đạo), đẩy nhãn nháp vào <b>CVAT local</b> để người sửa, đo bằng <b>thử nghiệm crossover</b>, kết luận <b>Go/No-go</b>. Toàn bộ tự host, <b>không gọi API ngoài</b>.
+    <b>Một câu:</b> Chạy <b>detector LiDAR có sẵn</b> qua OpenPCDet (CenterPoint làm mốc đúng đề; chọn bản tốt nhất trong CenterPoint / VoxelNeXt / TransFusion-L <b>theo chi phí sửa</b>), thêm <b>ngưỡng theo class + TTA</b>, cộng <b>offboard refinement</b> (tracking và tinh chỉnh theo quỹ đạo), đẩy nhãn nháp vào <b>CVAT local</b> để người sửa, đo bằng <b>thử nghiệm crossover</b>, kết luận <b>Go/No-go</b>. Model B (đội tự train lại, ngắn) chỉ để chứng minh công ty train lại được trên dữ liệu của mình. Toàn bộ tự host, <b>không gọi API ngoài</b>. <i>(QĐ 03/12)</i>
   </div>
 
   <h3 class="mt">Kiến trúc</h3>
 <pre class="code">┌─────── DATA (M1) ───────┐     ┌────── MODEL (M2) ───────┐     ┌────── REFINE (M3) ──────┐
-│ nuScenes = data công ty │     │ A: CenterPoint có sẵn   │     │ tracking → 1 size/track │
-│ GPU: train · chạy model │ ──► │ B: CenterPoint tự train │ ──► │ làm mượt · nội suy      │
-│ mini_val → pilot        │     │ infer · ngưỡng · chọn   │     │ hạ đáy · gắn cờ         │
+│ nuScenes = data công ty │     │ pretrained có sẵn: chọn │     │ tracking → 1 size/track │
+│ GPU: chạy model · TTA   │ ──► │ CenterPoint/TransFusion │ ──► │ làm mượt · nội suy      │
+│ tune-val · pilot        │     │ ngưỡng/class · ghép box │     │ hạ đáy · gắn cờ         │
 └─────────────────────────┘     └─────────────────────────┘     └─────────────────────────┘
                                                                              │
                                                                              ▼
@@ -52,15 +52,15 @@
                                              ▼
                   EVAL (M4): ablation offline + số liệu pilot → Go / No-go
 
-↺ Vòng lặp (mở rộng): nhãn đã sửa → dữ liệu train → Model B v2</pre>
+↺ Cho công ty: nhãn đã sửa → train/run_all.sh (Model B) → model riêng, sạch giấy phép</pre>
 
   <div class="grid2 mt">
     <div class="card">
-      <h3>Vì sao có 2 model</h3>
+      <h3>Chọn model thế nào (QĐ 03/12)</h3>
       <table class="kv">
-        <tr><th>Model A</th><td>Checkpoint CenterPoint train sẵn trên nuScenes. <b>Đúng chữ "pretrained" của đề</b>, làm mốc so sánh. Không dùng thương mại được vì nuScenes có license NC.</td></tr>
-        <tr><th>Model B</th><td>CenterPoint đội <b>tự train từ đầu</b> trên trainval. Thứ có giá trị cho công ty là <b>pipeline train</b> (code + recipe + quy trình), không phải trọng số: train trên nuScenes thì trọng số B <b>cũng chỉ dùng phi thương mại</b>. Công ty chạy lại pipeline trên dữ liệu của mình là ra model dùng được.</td></tr>
-        <tr><th>Chọn</th><td>Pilot dùng model nào có <b>chi phí sửa</b> thấp hơn (không chọn theo mAP). Chốt ở mốc 07/12.</td></tr>
+        <tr><th>Model A</th><td><b>Detector pretrained có sẵn</b> của OpenPCDet, đúng đề. Ứng viên: CenterPoint-Pillar (mốc), CenterPoint voxel, VoxelNeXt, TransFusion-L. So sánh sơ bộ trên 914 frame val chưa thấy: TransFusion-L dẫn đầu (F1 0,80 so với 0,76 của Pillar). M2 chọn chính thức theo chi phí sửa.</td></tr>
+        <tr><th>Model B</th><td>CenterPoint-Pillar đội <b>tự train lại ngắn</b> (5 blob × 4 epoch). Không dùng làm nhãn vì checkpoint có sẵn đã train trên toàn bộ trainval, nên mạnh hơn. Thứ có giá trị cho công ty là <b>pipeline train</b> (code + recipe + quy trình), không phải trọng số: train trên nuScenes thì trọng số B <b>cũng chỉ dùng phi thương mại</b>. Công ty chạy lại pipeline trên dữ liệu của mình là ra model dùng được.</td></tr>
+        <tr><th>Chọn</th><td>Chỉ chọn và chỉnh trên <b>tune-val</b> (scene val model chưa thấy), theo <b>chi phí sửa</b>, không theo mAP. Pilot giữ kín tới lúc đo. Chốt ở mốc 07/12.</td></tr>
       </table>
     </div>
     <div class="card">
@@ -83,7 +83,7 @@
         <tr><th>①</th><td>Thời gian / cuboid: gán tay (baseline) → sửa nháp (pilot), trung vị + CI 95%</td></tr>
         <tr><th>②</th><td>% box nháp <b>giữ nguyên / sửa / xoá</b> (+ số box phải thêm)</td></tr>
         <tr><th>③</th><td>IoU 3D so với GT: nháp vs GT · nhãn cuối vs GT · gán tay vs GT</td></tr>
-        <tr><th>+</th><td><b>Ablation</b>: chi phí sửa qua từng lớp (detector → +track → +refine → +cờ), A so với B</td></tr>
+        <tr><th>+</th><td><b>Ablation</b>: chi phí sửa qua từng lớp (detector → +ngưỡng → +TTA → +track/refine → +cờ), so với Model B tự train</td></tr>
       </table>
     </div>
     <div class="card">
@@ -98,7 +98,7 @@
       <ul class="tight small">
         <li>CenterPoint qua OpenPCDet ✓ · đổ vào CVAT 3D làm nhãn nháp ✓ · người chỉnh và duyệt ✓</li>
         <li>Đủ 3 chỉ số: thời gian/cuboid, % giữ/sửa/xoá, IoU 3D ✓</li>
-        <li>Model A đúng chữ "pretrained". Model B và phần refine là <b>phần làm thêm</b> vượt yêu cầu đề.</li>
+        <li>Model chính là detector <b>có sẵn</b> (đúng đề); CenterPoint luôn được báo cáo làm mốc. Chọn bản mạnh hơn, ngưỡng theo class, TTA, refine, Model B là <b>phần nâng cấp</b>.</li>
         <li><b>Không có API ngoài</b>: OpenPCDet (Apache-2.0), CVAT tự host, code đội tự viết. Máy GPU thuê (Vast.ai) chỉ là máy chạy, không gọi dịch vụ AI nào.</li>
       </ul>
     </div>
@@ -120,7 +120,7 @@
         <li><b>Đề bài bắt buộc:</b> "Dữ liệu: nuScenes". Dự án là PoC học tập, đúng phạm vi phi thương mại mà license cho phép.</li>
         <li><b>nuScenes chỉ đóng vai "dữ liệu công ty" để chứng minh pipeline.</b> Thứ bàn giao cho công ty là <b>code + quy trình</b>, không phải dữ liệu hay trọng số.</li>
         <li>Mọi phần train và đọc dữ liệu đều đi qua <b>schema chung</b>, nên thay nguồn dữ liệu chỉ cần viết lại converter của M1.</li>
-        <li>Trọng số của cả Model A và B đều <b>không được đưa vào sản phẩm thương mại</b>. Điều này ghi rõ trong báo cáo.</li>
+        <li>Mọi checkpoint train trên nuScenes (mọi bản Model A, Model B) đều <b>không được đưa vào sản phẩm thương mại</b>: điều khoản nuScenes áp cho cả "data derived from the Datasets". Đổi kiến trúc không đổi giấy phép. Chi tiết: <code>LICENSES.md</code> trong repo.</li>
       </ul>
     </div>
     <div class="card small">

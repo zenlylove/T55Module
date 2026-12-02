@@ -39,8 +39,8 @@
   <h3 class="mt">Kiến trúc</h3>
 <pre class="code">┌─────── DATA (M1) ───────┐     ┌────── MODEL (M2) ───────┐     ┌────── REFINE (M3) ──────┐
 │ nuScenes = data công ty │     │ A: CenterPoint có sẵn   │     │ tracking → 1 size/track │
-│ trainval → train        │ ──► │ B: CenterPoint tự train │ ──► │ làm mượt · nội suy      │
-│ mini_val → pilot        │     │ 5 Kaggle song song      │     │ hạ đáy · gắn cờ         │
+│ trainval → train B (GPU)│ ──► │ B: CenterPoint tự train │ ──► │ làm mượt · nội suy      │
+│ mini_val → pilot        │     │ infer · ngưỡng · chọn   │     │ hạ đáy · gắn cờ         │
 └─────────────────────────┘     └─────────────────────────┘     └─────────────────────────┘
                                                                              │
                                                                              ▼
@@ -180,7 +180,7 @@
 <!-- ============ MODULES ============ -->
 <section id="modules" class="page">
   <h2>5 module: M1 của lead + 4 module để chọn (M2–M5)</h2>
-  <p class="muted">Mỗi module tương ứng một vị trí như trong team công ty. Mỗi module có 2–3 hướng đi: hướng được ★ là hướng đội đề xuất. Người nhận module có quyền chọn hướng khác nhưng phải ghi lý do thành QĐ. <b>M1 (dữ liệu và môi trường) do lead Phạm Vũ Tùng Dương giữ cố định. 4 thành viên còn lại chọn M2–M5. Ngoài module của mình, cả 5 người đều tham gia gán nhãn baseline và pilot (khoảng 3–4 giờ mỗi người), và cho mượn GPU Kaggle để chạy 5 cấu hình train song song.</b></p>
+  <p class="muted">Mỗi module tương ứng một vị trí như trong team công ty. Mỗi module có 2–3 hướng đi: hướng được ★ là hướng đội đề xuất. Người nhận module có quyền chọn hướng khác nhưng phải ghi lý do thành QĐ. <b>M1 (dữ liệu và môi trường) do lead Phạm Vũ Tùng Dương giữ cố định. 4 thành viên còn lại chọn M2–M5. Ngoài module của mình, cả 5 người đều tham gia gán nhãn baseline và pilot (khoảng 3–4 giờ mỗi người), M1 (lead) train luôn Model B trên máy GPU thuê, M2 lo infer, chỉnh ngưỡng và chọn model.</b></p>
   <div id="moduleList"></div>
 </section>
 
@@ -189,7 +189,7 @@
   <h2>Chọn module</h2>
   <div class="grid2">
     <form id="chooseForm" class="card">
-      <div class="callout small" style="margin-bottom:12px"><b>Phạm Vũ Tùng Dương (Lead)</b> đã nhận cố định <b>M1 · Dữ liệu &amp; môi trường</b>, không cần gửi phiếu. 4 thành viên còn lại chọn trong <b>M2–M5</b>.</div>
+      <div class="callout small" style="margin-bottom:12px"><b>Phạm Vũ Tùng Dương (Lead)</b> đã nhận cố định <b>M1 · Dữ liệu, môi trường &amp; train Model B</b>, không cần gửi phiếu. 4 thành viên còn lại chọn trong <b>M2–M5</b>.</div>
       <label>Tên của bạn
         <select name="name" required></select>
       </label>
@@ -283,7 +283,7 @@
 ├── schema/            ← pred.schema.json + ví dụ
 ├── data/              ← M1: nus2pcd.py, extract_lidar.py, make_splits.py, export_gt.py
 ├── setup/             ← M1: CVAT local, hướng dẫn cài
-├── model/             ← M2: infer_A.ipynb, train_B.ipynb, registry.md, config_frozen.yaml
+├── model/             ← M2: infer.py, thresholds, registry.md, config_frozen.yaml · M1: train_B/
 ├── refine/            ← M3: track.py, refine.py, ground.py, tests/
 ├── eval/              ← M4: eval3d.py, ablation.ipynb, tests/
 ├── service/           ← M5: prelabel-service (Dockerfile, cli.py), round-trip test

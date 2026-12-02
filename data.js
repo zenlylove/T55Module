@@ -2,7 +2,7 @@
 window.T55 = {
   REPO: "AI20K-Build-Phase-Cohort-5/A-055",
   DEADLINE: "2026-12-13",
-  LEAD: "Phạm Vũ Tùng Dương", // lead giữ module L (cố định), 4 người còn lại chọn M1–M4
+  LEAD: "Phạm Vũ Tùng Dương", // lead giữ M1 (cố định), 4 người còn lại chọn M2–M5
   MEMBERS: [
     "Phạm Vũ Tùng Dương",
     "Nguyễn Thanh Thản",
@@ -38,14 +38,15 @@ window.T55 = {
   MODULES: [
     {
       id: "M1",
-      name: "Dữ liệu: nuScenes như dữ liệu công ty",
-      role: "Data Engineer",
+      fixed: true,
+      name: "Dữ liệu & môi trường cho cả đội (Lead)",
+      role: "Data & Platform Engineer · Lead",
       color: "#2563eb",
       difficulty: 3,
-      hours: "12–16h",
+      hours: "16–18h + quản lý dự án",
       skills: ["py", "ops", "geo"],
       mission:
-        "Chuẩn bị dữ liệu cho cả hai việc: TRAIN (trainval chỉ lấy LiDAR) và PILOT/ĐÁNH GIÁ (mini_val). Dữ liệu có version, chạy lại ra y hệt, không trùng giữa train và đánh giá.",
+        "Lead giữ cố định vì đây là nút chặn đầu tiên của cả dự án. Chuẩn bị dữ liệu cho TRAIN (trainval chỉ lấy LiDAR) và PILOT/ĐÁNH GIÁ (mini_val), có version, không trùng nhau. Dựng môi trường chung (Kaggle Dataset, CVAT local, requirements) để 5 người cùng chạy một kiểu. Việc dồn vào 02–05/12, sau đó lead tập trung điều phối, review PR và báo cáo.",
       inputs: "nuScenes v1.0-mini + 1–2 blob trainval",
       outputs: "Kaggle Dataset có version (train/val) · file info cho OpenPCDet · .pcd cho CVAT · splits/*.txt · gt.json",
       approaches: [
@@ -81,6 +82,8 @@ window.T55 = {
           dod: ["Mở được trên CVAT local", "splits/tune.txt và pilot_X.txt, pilot_Y.txt (từ mini_val) có seed cố định", "M4 duyệt số frame"] },
         { id: "M1.4", title: "Xuất ground truth sang hệ LiDAR theo schema chung (gt.json)", due: "2026-12-05",
           dod: ["Đổi global → LIDAR_TOP, wlh → l/w/h, gộp class", "M4 chạy gt-vs-gt ra IoU = 1.0"] },
+        { id: "M1.5", title: "Môi trường chung: CVAT local + requirements + hướng dẫn setup cho 5 máy", due: "2026-12-04",
+          dod: ["5/5 máy mở được CVAT local và tạo được task 3D", "requirements.txt cố định version, một lệnh cài xong", "Ghi phiên bản CVAT và cấu hình cho máy yếu"] },
       ],
     },
     {
@@ -192,7 +195,7 @@ window.T55 = {
       skills: ["ana", "py", "comm"],
       mission:
         "Thiết kế phép thử công bằng (crossover), viết bộ đo (IoU 3D, giữ/sửa/xoá, chi phí sửa, thời gian), chạy ablation, rồi ra kết luận Go/No-go có số liệu và giới hạn. Đây là phần người chấm đọc kỹ nhất.",
-      inputs: "gt.json (M1) · pred_* (M2, M3) · final_*.json + time log (lead)",
+      inputs: "gt.json (M1) · pred_* (M2, M3) · final_*.json + time log (M5)",
       outputs: "protocol.md (QĐ) · eval3d.py có test · bảng ablation · số liệu pilot · báo cáo Go/No-go",
       approaches: [
         {
@@ -232,18 +235,17 @@ window.T55 = {
       ],
     },
     {
-      id: "L",
-      fixed: true,
-      name: "Lead: nền tảng CVAT, prelabel-service & điều phối",
-      role: "Tech Lead / MLOps",
+      id: "M5",
+      name: "Tích hợp CVAT & vận hành gán nhãn",
+      role: "MLOps / Annotation Ops Engineer",
       color: "#ea580c",
       difficulty: 4,
-      hours: "điều phối + 14–18h",
+      hours: "15–17h",
       skills: ["ops", "py", "anno"],
       mission:
-        "Nối các module thành một sản phẩm chạy được. Gồm CVAT local cho cả đội, dịch vụ pre-label đóng gói Docker (1 lệnh: chạy model → refine → đẩy vào CVAT), export nhãn, CI, điều phối 2 vòng gán nhãn và các buổi báo cáo.",
-      inputs: "Kết quả của M1–M4",
-      outputs: "CVAT local setup · prelabel-service (Docker) · import/export + test round-trip · CI · guideline · time log · demo",
+        "Nối các module thành sản phẩm chạy được. prelabel-service đóng gói Docker: một lệnh chạy model → refine → đẩy cuboid vào CVAT, và export nhãn đã sửa. Điều phối 2 vòng gán nhãn (baseline và pilot), đo thời gian, làm video demo.",
+      inputs: "CVAT local + .pcd (M1) · pred_* (M2, M3)",
+      outputs: "prelabel-service (Docker) · test round-trip · final_*.json · guideline · time log · video demo",
       approaches: [
         {
           name: "A. prelabel-service = CLI trong Docker, gọi cvat-sdk",
@@ -260,39 +262,40 @@ window.T55 = {
         },
       ],
       decisions: [
-        "Cố định 1 phiên bản CVAT cho cả đội. Cuboid đưa vào là Shape, kèm thuộc tính pre_id, score, track_id, flag.",
+        "Cuboid đưa vào là Shape, không dùng Track. Mỗi box có thuộc tính pre_id, score, track_id, flag.",
         "Đo thời gian bằng userscript telemetry của Day14, bảng bấm giờ tay làm dự phòng.",
         "Mỗi PR có GitHub Actions chạy test của converter và eval.",
       ],
       risks: [
         "Đổi format points 16 giá trị của CVAT, hoặc nhầm wlh/lwh, sẽ làm box bị xoay: test round-trip bắt buộc.",
+        "Gán tay 1 frame đông xe có thể mất 15–30 phút: giữ đúng bán kính và bộ class đã chốt.",
       ],
       tasks: [
-        { id: "L.1", title: "CVAT local cho cả đội (script + hướng dẫn)", due: "2026-12-04",
-          dod: ["5/5 máy tạo được task 3D", "Ghi phiên bản và cấu hình cho máy yếu"] },
-        { id: "L.2", title: "prelabel-service: create-task / prelabel / export + test round-trip", due: "2026-12-06",
+        { id: "M5.1", title: "Guideline sửa nhãn + cài telemetry cho cả đội", due: "2026-12-05",
+          dod: ["Quy tắc giữ / sửa / xoá / thêm, có ảnh minh hoạ", "5/5 máy cài được userscript, có mẫu CSV dự phòng"] },
+        { id: "M5.2", title: "prelabel-service: create-task / prelabel / export + test round-trip", due: "2026-12-06",
           dod: ["Import gt rồi export ra, sai số < 1 cm và < 0,1°", "Docker build được", "Chụp màn hình box khớp point cloud"] },
-        { id: "L.3", title: "Guideline sửa nhãn + telemetry + điều phối vòng baseline (gán tay)", due: "2026-12-06",
+        { id: "M5.3", title: "Điều phối vòng baseline (gán tay)", due: "2026-12-06",
           dod: ["5/5 người xong baseline", "Thu đủ log thời gian", "Ghi edge case vào backlog"] },
-        { id: "L.4", title: "Điều phối vòng pilot (sửa nháp) + review chéo + export", due: "2026-12-09",
+        { id: "M5.4", title: "Điều phối vòng pilot (sửa nháp) + review chéo + export", due: "2026-12-09",
           dod: ["5/5 xong pilot", "Review chéo 20% số frame", "final_*.json bàn giao cho M4"] },
-        { id: "L.5", title: "Demo showcase: video + dashboard kết quả trên T55Module", due: "2026-12-12",
-          dod: ["Video so sánh gán tay và sửa nháp", "Dashboard ablation và Go/No-go"] },
+        { id: "M5.5", title: "Video demo + CI GitHub Actions", due: "2026-12-11",
+          dod: ["Video so sánh gán tay và sửa nháp", "CI chạy test ở mỗi PR"] },
       ],
     },
   ],
 
   MILESTONES: [
-    { date: "2026-12-02", what: "Mở trang. 4 thành viên chọn M1–M4 trước 22h. Đăng ký tài khoản nuScenes", who: "Cả đội" },
-    { date: "2026-12-03", what: "Chốt phân công, tạo issue. Bắt đầu tải trainval. 🟥 Báo cáo #1 trước 12h", who: "Lead · M1" },
-    { date: "2026-12-04", what: "Có pred_A (Model A). Dữ liệu train lên Kaggle. CVAT local chạy. Protocol + Go/No-go được duyệt", who: "M1 · M2 · M4 · Lead" },
+    { date: "2026-12-02", what: "Mở trang. 4 thành viên chọn M2–M5 trước 22h. Đăng ký tài khoản nuScenes", who: "Cả đội" },
+    { date: "2026-12-03", what: "Chốt phân công, tạo issue. Bắt đầu tải trainval. 🟥 Báo cáo #1 trước 12h", who: "Lead (M1)" },
+    { date: "2026-12-04", what: "Có pred_A (Model A). Dữ liệu train lên Kaggle. CVAT local chạy. Protocol + Go/No-go được duyệt", who: "M1 · M2 · M4" },
     { date: "2026-12-05", what: "Đo 1 epoch, bắt đầu 5 run train song song. Tracking chạy được. eval3d xong. Bắt đầu baseline (gán tay)", who: "M2 · M3 · M4 · cả đội" },
-    { date: "2026-12-06", what: "Refine v1, round-trip CVAT pass, baseline xong. 🟥 Báo cáo #2 trước 12h", who: "M3 · Lead" },
+    { date: "2026-12-06", what: "Refine v1, round-trip CVAT pass, baseline xong. 🟥 Báo cáo #2 trước 12h", who: "M3 · M5" },
     { date: "2026-12-07", what: "⚑ Mốc kiểm soát: chọn A hay B theo ablation, freeze model + config + tiêu chí Go/No-go", who: "M2 · M3 · M4" },
-    { date: "2026-12-08", what: "Đẩy nhãn nháp pilot vào CVAT. Cả đội sửa nháp", who: "Lead · cả đội" },
-    { date: "2026-12-09", what: "Xong pilot, review chéo, export final", who: "Lead" },
+    { date: "2026-12-08", what: "Đẩy nhãn nháp pilot vào CVAT. Cả đội sửa nháp", who: "M5 · cả đội" },
+    { date: "2026-12-09", what: "Xong pilot, review chéo, export final", who: "M5" },
     { date: "2026-12-10", what: "Số liệu pilot + kết luận Go/No-go. 🟥 Báo cáo #3 trước 12h", who: "M4" },
-    { date: "2026-12-11", what: "Báo cáo, slide, video demo, dashboard", who: "M4 · Lead" },
+    { date: "2026-12-11", what: "Báo cáo, slide, video demo, dashboard", who: "M4 · M5 · Lead" },
     { date: "2026-12-12", what: "Freeze code 22h. Cả đội đọc duyệt", who: "Cả đội" },
     { date: "2026-12-13", what: "🟥 Nộp dự án + báo cáo cuối trước 12h", who: "Lead" },
   ],

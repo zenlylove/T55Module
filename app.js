@@ -100,7 +100,7 @@
     const cur = f.approach.value;
     f.approach.innerHTML = m ? m.approaches.map((a) => `<option ${a.name === cur ? "selected" : ""}>${esc(a.name)}</option>`).join("") : `<option value="">(chọn NV1 trước)</option>`;
     const ranked = CHOOSABLE.map((m) => [m, fitScore(d.skills, m)]).sort((a, b) => b[1] - a[1]);
-    $("#fitHint").innerHTML = ranked.map(([m, s]) => `<div class="fit"><span style="width:150px"><b style="color:${m.color}">${m.id}</b> ${esc(m.role.split(" ")[0])}</span>
+    $("#fitHint").innerHTML = ranked.map(([m, s]) => `<div class="fit"><span style="width:230px"><b style="color:${m.color}">${m.id}</b> ${esc(m.role.split("/")[0].trim())}</span>
       <div class="bar"><i style="width:${s * 20}%;background:${m.color}"></i></div><span>${s.toFixed(1)}</span></div>`).join("");
     if (d.name && d.nv1 && d.nv2) $("#issuePreview").textContent = (({ title, body }) => `# ${title}\n\n${body}`)(issueOf(formData()));
     else $("#issuePreview").textContent = "(điền tên, NV1, NV2 để xem trước)";
@@ -187,7 +187,7 @@
     const ch = parseChoices(issues);
     const rows = D.MEMBERS.map((n) => {
       const c = ch[n];
-      if (n === D.LEAD) return `<tr><td><b>${esc(n)}</b></td><td><span class="pill" style="background:${MOD.L.color}">L</span></td><td colspan="4" class="muted">Lead: giữ cố định module L (${esc(MOD.L.role)})</td></tr>`;
+      if (n === D.LEAD) { const lm = D.MODULES.find((m) => m.fixed); return `<tr><td><b>${esc(n)}</b></td><td><span class="pill" style="background:${lm.color}">${lm.id}</span></td><td colspan="4" class="muted">Lead: nhận cố định ${lm.id} (${esc(lm.role)}), không cần gửi phiếu chọn</td></tr>`; }
       if (!c) return `<tr><td>${esc(n)}</td><td colspan="5" class="muted">chưa gửi</td></tr>`;
       return `<tr><td><b>${esc(n)}</b><br><span class="small muted">@${esc(c.gh)}</span></td>
         <td><span class="pill" style="background:${MOD[c.nv1]?.color}">${esc(c.nv1)}</span></td>

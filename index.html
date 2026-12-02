@@ -44,7 +44,7 @@
 └─────────────────────────┘     └─────────────────────────┘     └─────────────────────────┘
                                                                              │
                                                                              ▼
-┌──────────────────────────── LEAD: prelabel-service (Docker) ────────────────────────────┐
+┌───────────────────────────── M5: prelabel-service (Docker) ─────────────────────────────┐
 │ create-task · prelabel · export  →  CVAT local                                          │
 └─────────────────────────────────────────────────────────────────────────────────────────┘
                                              ▼
@@ -179,8 +179,8 @@
 
 <!-- ============ MODULES ============ -->
 <section id="modules" class="page">
-  <h2>4 module để chọn + 1 module Lead: vai trò, hướng đi, việc cụ thể</h2>
-  <p class="muted">Mỗi module tương ứng một vị trí như trong team công ty. Mỗi module có 2–3 hướng đi: hướng được ★ là hướng đội đề xuất. Người nhận module có quyền chọn hướng khác nhưng phải ghi lý do thành QĐ. <b>Module L do lead giữ cố định. 4 thành viên còn lại chọn M1–M4. Ngoài module của mình, cả 5 người đều tham gia gán nhãn baseline và pilot (khoảng 3–4 giờ mỗi người), và cho mượn GPU Kaggle để chạy 5 cấu hình train song song.</b></p>
+  <h2>5 module: M1 của lead + 4 module để chọn (M2–M5)</h2>
+  <p class="muted">Mỗi module tương ứng một vị trí như trong team công ty. Mỗi module có 2–3 hướng đi: hướng được ★ là hướng đội đề xuất. Người nhận module có quyền chọn hướng khác nhưng phải ghi lý do thành QĐ. <b>M1 (dữ liệu và môi trường) do lead Phạm Vũ Tùng Dương giữ cố định. 4 thành viên còn lại chọn M2–M5. Ngoài module của mình, cả 5 người đều tham gia gán nhãn baseline và pilot (khoảng 3–4 giờ mỗi người), và cho mượn GPU Kaggle để chạy 5 cấu hình train song song.</b></p>
   <div id="moduleList"></div>
 </section>
 
@@ -189,6 +189,7 @@
   <h2>Chọn module</h2>
   <div class="grid2">
     <form id="chooseForm" class="card">
+      <div class="callout small" style="margin-bottom:12px"><b>Phạm Vũ Tùng Dương (Lead)</b> đã nhận cố định <b>M1 · Dữ liệu &amp; môi trường</b>, không cần gửi phiếu. 4 thành viên còn lại chọn trong <b>M2–M5</b>.</div>
       <label>Tên của bạn
         <select name="name" required></select>
       </label>
@@ -236,7 +237,7 @@
   <p class="muted">Dữ liệu đọc trực tiếp từ các Issue có tiêu đề <code>[Chọn module]</code> trong repo đội.</p>
   <div id="resultsBox" class="card">Đang tải…</div>
   <h3 class="mt">Phương án phân công đề xuất (tự động)</h3>
-  <p class="muted">Lead giữ module L. Với 4 người còn lại: điểm = nguyện vọng (NV1 = 6, NV2 = 3) + điểm trung bình các kỹ năng mà module cần. Hệ thống thử mọi cách xếp và chọn cách có tổng điểm cao nhất. Đây chỉ là gợi ý: lead chốt cuối cùng và ghi thành QĐ.</p>
+  <p class="muted">Lead giữ M1. Với 4 người còn lại: điểm = nguyện vọng (NV1 = 6, NV2 = 3) + điểm trung bình các kỹ năng mà module cần. Hệ thống thử mọi cách xếp và chọn cách có tổng điểm cao nhất. Đây chỉ là gợi ý: lead chốt cuối cùng và ghi thành QĐ.</p>
   <div id="assignBox" class="card">—</div>
 </section>
 
@@ -278,12 +279,15 @@
       <h3>Cấu trúc thư mục trong repo A-055</h3>
 <pre class="code small">source-tool/prelabel-pipeline/
 ├── README.md          ← cách chạy end-to-end
+├── requirements.txt   ← M1: version cố định cho cả đội
 ├── schema/            ← pred.schema.json + ví dụ
-├── data/              ← M1: nus2pcd.py, make_splits.py, export_gt.py
-├── inference/         ← M2: golden_notebook.ipynb, config_frozen.yaml
-├── cvat/              ← M3: setup/, create_task.py, import_prelabel.py, export_final.py
-├── experiment/        ← M4: protocol.md, guideline.md, time_log_template.csv
-├── eval/              ← M5: eval3d.py, tests/, analysis.ipynb
+├── data/              ← M1: nus2pcd.py, extract_lidar.py, make_splits.py, export_gt.py
+├── setup/             ← M1: CVAT local, hướng dẫn cài
+├── model/             ← M2: infer_A.ipynb, train_B.ipynb, registry.md, config_frozen.yaml
+├── refine/            ← M3: track.py, refine.py, ground.py, tests/
+├── eval/              ← M4: eval3d.py, ablation.ipynb, tests/
+├── service/           ← M5: prelabel-service (Dockerfile, cli.py), round-trip test
+├── experiment/        ← M4 + M5: protocol.md, guideline.md, time_log/
 └── splits/            ← tune.txt, pilot_X.txt, pilot_Y.txt
 reports/               ← báo cáo cuối, slide
 nhat-ky-tuan/          ← báo cáo tiến độ T5 / CN</pre>

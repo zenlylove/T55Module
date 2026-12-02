@@ -39,7 +39,7 @@
   <h3 class="mt">Kiến trúc</h3>
 <pre class="code">┌─────── DATA (M1) ───────┐     ┌────── MODEL (M2) ───────┐     ┌────── REFINE (M3) ──────┐
 │ nuScenes = data công ty │     │ A: CenterPoint có sẵn   │     │ tracking → 1 size/track │
-│ trainval → train B (GPU)│ ──► │ B: CenterPoint tự train │ ──► │ làm mượt · nội suy      │
+│ GPU: train · chạy model │ ──► │ B: CenterPoint tự train │ ──► │ làm mượt · nội suy      │
 │ mini_val → pilot        │     │ infer · ngưỡng · chọn   │     │ hạ đáy · gắn cờ         │
 └─────────────────────────┘     └─────────────────────────┘     └─────────────────────────┘
                                                                              │
@@ -99,7 +99,7 @@
         <li>CenterPoint qua OpenPCDet ✓ · đổ vào CVAT 3D làm nhãn nháp ✓ · người chỉnh và duyệt ✓</li>
         <li>Đủ 3 chỉ số: thời gian/cuboid, % giữ/sửa/xoá, IoU 3D ✓</li>
         <li>Model A đúng chữ "pretrained". Model B và phần refine là <b>phần làm thêm</b> vượt yêu cầu đề.</li>
-        <li><b>Không có API ngoài</b>: OpenPCDet (Apache-2.0), CVAT tự host, code đội tự viết. Kaggle chỉ là GPU thuê để train.</li>
+        <li><b>Không có API ngoài</b>: OpenPCDet (Apache-2.0), CVAT tự host, code đội tự viết. Máy GPU thuê (Vast.ai) chỉ là máy chạy, không gọi dịch vụ AI nào.</li>
       </ul>
     </div>
     <div class="card">
@@ -138,7 +138,7 @@
   <div class="card">
     <table class="tbl small">
       <tr><th>Dự án đã có</th><th>Công ty cần bổ sung khi lên production</th></tr>
-      <tr><td>Tự host, tái lập được (Docker, manifest, sha256). Code toàn bộ license thương mại được (OpenPCDet Apache-2.0, CVAT MIT, code đội)</td><td>Máy/cụm GPU nội bộ thay Kaggle, vì dữ liệu không được rời công ty</td></tr>
+      <tr><td>Tự host, tái lập được (Docker, manifest, sha256). Code toàn bộ license thương mại được (OpenPCDet Apache-2.0, CVAT MIT, code đội)</td><td>Máy/cụm GPU nội bộ thay máy thuê, vì dữ liệu không được rời công ty</td></tr>
       <tr><td>Dữ liệu và trọng số từ nuScenes: <b>chỉ dùng học tập / nghiên cứu</b></td><td><b>Train lại trên dữ liệu của công ty</b> (hoặc dataset cho phép thương mại, hoặc mua license nuScenes thương mại). Pipeline giữ nguyên</td></tr>
       <tr><td>Model registry thủ công trên Kaggle Dataset</td><td>MLflow tự host, theo dõi thí nghiệm</td></tr>
       <tr><td>prelabel-service chạy bằng lệnh</td><td>Hàng đợi job / Nuclio trong CVAT, tự pre-label khi tạo task</td></tr>
@@ -180,7 +180,7 @@
 <!-- ============ MODULES ============ -->
 <section id="modules" class="page">
   <h2>5 module: M1 của lead + 4 module để chọn (M2–M5)</h2>
-  <p class="muted">Mỗi module tương ứng một vị trí như trong team công ty. Mỗi module có 2–3 hướng đi: hướng được ★ là hướng đội đề xuất. Người nhận module có quyền chọn hướng khác nhưng phải ghi lý do thành QĐ. <b>M1 (dữ liệu và môi trường) do lead Phạm Vũ Tùng Dương giữ cố định. 4 thành viên còn lại chọn M2–M5. Ngoài module của mình, cả 5 người đều tham gia gán nhãn baseline và pilot (khoảng 3–4 giờ mỗi người), M1 (lead) train luôn Model B trên máy GPU thuê, M2 lo infer, chỉnh ngưỡng và chọn model.</b></p>
+  <p class="muted">Mỗi module tương ứng một vị trí như trong team công ty. Mỗi module có 2–3 hướng đi: hướng được ★ là hướng đội đề xuất. Người nhận module có quyền chọn hướng khác nhưng phải ghi lý do thành QĐ. <b>M1 (dữ liệu và môi trường) do lead Phạm Vũ Tùng Dương giữ cố định. 4 thành viên còn lại chọn M2–M5. Ngoài module của mình, cả 5 người đều tham gia gán nhãn baseline và pilot (khoảng 3–4 giờ mỗi người), Mọi việc cần GPU (train Model B, fine-tune Model A, chạy model hàng loạt) do lead làm trên máy GPU thuê. Các module khác không cần GPU: cần chạy model thì mở issue <code>[GPU]</code> cho lead.</b></p>
   <div id="moduleList"></div>
 </section>
 
@@ -189,7 +189,7 @@
   <h2>Chọn module</h2>
   <div class="grid2">
     <form id="chooseForm" class="card">
-      <div class="callout small" style="margin-bottom:12px"><b>Phạm Vũ Tùng Dương (Lead)</b> đã nhận cố định <b>M1 · Dữ liệu, môi trường &amp; train Model B</b>, không cần gửi phiếu. 4 thành viên còn lại chọn trong <b>M2–M5</b>.</div>
+      <div class="callout small" style="margin-bottom:12px"><b>Phạm Vũ Tùng Dương (Lead)</b> đã nhận cố định <b>M1 · Dữ liệu, môi trường &amp; toàn bộ việc chạy GPU</b>, không cần gửi phiếu. 4 thành viên còn lại chọn trong <b>M2–M5</b>.</div>
       <label>Tên của bạn
         <select name="name" required></select>
       </label>
@@ -283,7 +283,7 @@
 ├── schema/            ← pred.schema.json + ví dụ
 ├── data/              ← M1: nus2pcd.py, extract_lidar.py, make_splits.py, export_gt.py
 ├── setup/             ← M1: CVAT local, hướng dẫn cài
-├── model/             ← M2: infer.py, thresholds, registry.md, config_frozen.yaml · M1: train_B/
+├── model/             ← M2: infer.py, thresholds.yaml, registry.md · M1: train/ (config + manifest)
 ├── refine/            ← M3: track.py, refine.py, ground.py, tests/
 ├── eval/              ← M4: eval3d.py, ablation.ipynb, tests/
 ├── service/           ← M5: prelabel-service (Dockerfile, cli.py), round-trip test

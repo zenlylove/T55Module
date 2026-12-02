@@ -53,6 +53,45 @@
 
 ↺ Cho công ty: nhãn đã sửa → train/run_all.sh (Model B) → model riêng, sạch giấy phép</pre>
 
+  <h3 class="mt">Toàn hệ thống: chạy ở đâu, dữ liệu đi thế nào</h3>
+  <details class="card" open><summary><b>Hạ tầng</b></summary>
+<pre class="code">┌──────────── Máy GPU thuê (Vast.ai, RTX 4080S) ─────────────┐
+│ nuScenes LiDAR trainval + mini · OpenPCDet + checkpoint      │
+│ Chạy model V0–V2 · train Model B · mAP/NDS                   │
+└──────┬───────────────────────────────────────▲──────────────┘
+       │ file box JSON + GT                     │ issue [GPU]
+       ▼                                        │
+┌──── Kaggle Dataset riêng tư (kho dữ liệu chung) ─────────────┐
+│ mini · box thô V0–V2 · GT calib/test/pilot · sao lưu ckpt    │
+└──────┬───────────────────────────────────────────────────────┘
+       ▼
+┌──── Máy cá nhân 5 người (chỉ CPU) ───────────────────────────┐
+│ M2 ghép box · M3 tracking · M1 rescorer · M4 chấm điểm        │
+│ CVAT local (Docker): gán tay baseline + sửa nháp pilot        │
+└──────┬───────────────────────────────────────────────────────┘
+       ▼ code + báo cáo (không có dữ liệu)
+GitHub A-055 (code, test, QĐ, báo cáo, trạng thái máy mỗi giờ) ──► trang này (Vercel)</pre></details>
+  <details class="card mt" open><summary><b>Luồng dữ liệu và file bàn giao</b></summary>
+<pre class="code">① CHUẨN BỊ (M1)   nuScenes → kiểm tra rò rỉ → dev | val_calib | val_test | pilot
+                   → gt_*.json (schema chung) · .pcd + 6 ảnh camera cho CVAT (bundle.zip + frames.csv)
+② NHÃN NHÁP
+   V0/V1  M1·GPU  detector pretrained         → raw_&lt;model&gt;_none.json
+   V2     M1·GPU  TTA lật x, y, xy            → raw_&lt;model&gt;_flip_*.json
+   V3     M2      ghép box WBF 3D             → pred_fused.json    (+ votes, độ lệch TTA)
+   V4     M3      tracking 2 chiều + refine   → pred_refined.json  (+ track_id, tĩnh/động)
+   V5     M1      rescorer + ngưỡng chi phí   → pred_final.json    (+ p_keep, review)
+③ CVAT (M5)       mỗi khối 8–10 frame = 1 job · đẩy Shape source=auto + score / review / pre_id
+④ NGƯỜI LÀM       warm-up (đo giây thật mỗi thao tác → chỉnh ngưỡng) → crossover gán tay / sửa nháp
+⑤ THU VỀ (M5)     nhãn cuối từng job · thời gian từ CVAT Analytics → jobs.csv
+⑥ ĐO (M4)         offline_eval trên val_test (ablation V0→V5, chi phí sửa mô phỏng)
+                   pilot_eval: thời gian/cuboid · % giữ/sửa/xoá/thêm · IoU 3D (nháp, sau sửa, gán tay)
+                   make report → REPORT.md → Go / No-go</pre>
+  <p class="small muted">Mọi file box theo một schema (LIDAR_TOP, tâm box, l/w/h, yaw, 5 class, khoá sample_token), kiểm bằng <code>schema/validate.py</code>. Chi phí sửa mô phỏng = 12 s × box sửa + 3 s × box xoá + 30 s × box sót (thay bằng số đo warm-up). Bước nào không làm giảm chi phí trên val_test thì tắt.</p></details>
+  <details class="card mt"><summary><b>Khi công ty dùng thật</b></summary>
+<pre class="code">Dữ liệu LiDAR công ty → pipeline với model pretrained (chỉ thử: trọng số nuScenes phi thương mại)
+  → người sửa trên CVAT → nhãn sạch của công ty → train/run_all.sh (Model B) → model riêng, giấy phép sạch
+  → nhãn nháp tốt hơn → người sửa ít hơn → train lại … (vòng lặp)</pre></details>
+
   <div class="grid2 mt">
     <div class="card">
       <h3>Chọn model thế nào (QĐ 03/12)</h3>

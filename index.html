@@ -37,20 +37,19 @@
   </div>
 
   <h3 class="mt">Kiến trúc</h3>
-<pre class="code">┌─────── DATA (M1) ───────┐     ┌────── MODEL (M2) ───────┐     ┌────── REFINE (M3) ──────┐
-│ nuScenes = data công ty │     │ pretrained có sẵn: chọn │     │ tracking → 1 size/track │
-│ GPU: chạy model · TTA   │ ──► │ CenterPoint/TransFusion │ ──► │ làm mượt · nội suy      │
-│ tune-val · pilot        │     │ ngưỡng/class · ghép box │     │ hạ đáy · gắn cờ         │
-└─────────────────────────┘     └─────────────────────────┘     └─────────────────────────┘
-                                                                             │
-                                                                             ▼
-┌───────────────────────────── M5: prelabel-service (Docker) ─────────────────────────────┐
-│ create-task · prelabel · export  →  CVAT local                                          │
-└─────────────────────────────────────────────────────────────────────────────────────────┘
-                                             ▼
-                   Người sửa: gán tay vs sửa nháp (crossover) → QA duyệt
-                                             ▼
-                  EVAL (M4): ablation offline + số liệu pilot → Go / No-go
+<pre class="code">┌──── M1 (Lead · GPU · TRAIN) ────┐   ┌──── M2 · FUSE ────┐   ┌──── M3 · TEMPORAL ────┐   ┌──── M1 · RESCORE ─────┐
+│ val: calib / test / pilot       │   │ converter + test  │   │ tracking 2 chiều      │   │ HistGradientBoosting  │
+│ V0 CenterPoint (sanity mAP/NDS) │──►│ WBF 3D theo class │──►│ size/tĩnh/mượt/lật    │──►│ + isotonic            │
+│ V1 TransFusion-L · VoxelNeXt    │   │ TTA + ensemble    │   │ nội suy · mặt đất     │   │ ngưỡng theo chi phí   │
+│ V2 TTA lật x, y, xy             │   │ (V3)              │   │ (V4)                  │   │ + cờ review (V5)      │
+└─────────────────────────────────┘   └───────────────────┘   └───────────────────────┘   └───────────┬───────────┘
+                                                                                                       ▼
+┌──────────── M5: CVAT 3D (Shape, source=auto, score/review/pre_id) · round-trip · thời gian từ Analytics ────────────┐
+└─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+                                         ▼
+          Pilot crossover (khối 8–10 frame, warm-up đo t_add / t_fix / t_del) → kéo kết quả + thời gian
+                                         ▼
+          M4: offline_eval (chi phí sửa mô phỏng, ablation V0→V5 trên val_test) · pilot_eval · make report → Go / No-go
 
 ↺ Cho công ty: nhãn đã sửa → train/run_all.sh (Model B) → model riêng, sạch giấy phép</pre>
 
@@ -60,7 +59,8 @@
       <table class="kv">
         <tr><th>Model A</th><td><b>Detector pretrained có sẵn</b> của OpenPCDet, đúng đề. Ứng viên: CenterPoint-Pillar (mốc), CenterPoint voxel, VoxelNeXt, TransFusion-L. So sánh sơ bộ trên 914 frame val chưa thấy: TransFusion-L dẫn đầu (F1 0,80 so với 0,76 của Pillar). M2 chọn chính thức theo chi phí sửa.</td></tr>
         <tr><th>Model B</th><td>CenterPoint-Pillar đội <b>tự train lại ngắn</b> (5 blob × 4 epoch). Không dùng làm nhãn vì checkpoint có sẵn đã train trên toàn bộ trainval, nên mạnh hơn. Thứ có giá trị cho công ty là <b>pipeline train</b> (code + recipe + quy trình), không phải trọng số: train trên nuScenes thì trọng số B <b>cũng chỉ dùng phi thương mại</b>. Công ty chạy lại pipeline trên dữ liệu của mình là ra model dùng được.</td></tr>
-        <tr><th>Chọn</th><td>Chỉ chọn và chỉnh trên <b>tune-val</b> (scene val model chưa thấy), theo <b>chi phí sửa</b>, không theo mAP. Pilot giữ kín tới lúc đo. Chốt ở mốc 07/12.</td></tr>
+        <tr><th>Chọn</th><td>Ba tập val không giao nhau (QĐ-005): chỉnh và train rescorer trên <b>val_calib</b> (75 scene), báo cáo offline trên <b>val_test</b> (73 scene), <b>pilot</b> chỉ cho người đo. Chọn theo <b>chi phí sửa mô phỏng</b> (giây), không theo mAP. Chốt ở mốc 07/12.</td></tr>
+        <tr><th>"Train"</th><td>Phần train chính là <b>rescoring + ngưỡng theo chi phí</b> (lead, M1). Fine-tune detector trên cùng phân phối được ít mà tốn GPU, chỉ làm khi có lỗi hệ thống.</td></tr>
       </table>
     </div>
     <div class="card">

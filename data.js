@@ -92,7 +92,7 @@ window.T55 = {
       hours: "16–20h",
       skills: ["dl", "ops", "py"],
       mission:
-        "Có 2 detector CenterPoint trong OpenPCDet. Model A dùng checkpoint có sẵn, làm mốc so sánh và đúng chữ 'pretrained' của đề. Model B đội tự train trên dữ liệu M1, bản quyền sạch, công ty train lại được. Chọn model theo chi phí sửa, không theo mAP.",
+        "Có 2 detector CenterPoint trong OpenPCDet. Model A dùng checkpoint có sẵn, làm mốc so sánh và đúng chữ 'pretrained' của đề. Model B đội tự train trên dữ liệu M1 để chứng minh pipeline train lại được. Trọng số train trên nuScenes chỉ dùng phi thương mại, công ty sẽ chạy lại pipeline trên dữ liệu của mình. Chọn model theo chi phí sửa, không theo mAP.",
       inputs: "Dữ liệu từ M1 · hàm chi phí sửa từ M4",
       outputs: "Golden notebook train/infer · pred_A / pred_B .json · model registry (checkpoint + manifest + điểm) · config_frozen.yaml",
       approaches: [

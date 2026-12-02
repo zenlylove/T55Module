@@ -33,7 +33,7 @@
 <section id="overview" class="page">
   <h2>Phương án đã chốt</h2>
   <div class="callout">
-    <b>Một câu:</b> Hai detector CenterPoint (<b>A</b>: checkpoint có sẵn, đúng đề bài · <b>B</b>: đội tự train, bản quyền sạch, dùng được cho công ty), cộng <b>offboard refinement</b> (tracking và tinh chỉnh theo quỹ đạo), đẩy nhãn nháp vào <b>CVAT local</b> để người sửa, đo bằng <b>thử nghiệm crossover</b>, kết luận <b>Go/No-go</b>. Toàn bộ tự host, <b>không gọi API ngoài</b>.
+    <b>Một câu:</b> Hai detector CenterPoint (<b>A</b>: checkpoint có sẵn, đúng đề bài · <b>B</b>: đội tự train, chứng minh pipeline train lại được khi thay bằng dữ liệu công ty), cộng <b>offboard refinement</b> (tracking và tinh chỉnh theo quỹ đạo), đẩy nhãn nháp vào <b>CVAT local</b> để người sửa, đo bằng <b>thử nghiệm crossover</b>, kết luận <b>Go/No-go</b>. Toàn bộ tự host, <b>không gọi API ngoài</b>.
   </div>
 
   <h3 class="mt">Kiến trúc</h3>
@@ -59,7 +59,7 @@
       <h3>Vì sao có 2 model</h3>
       <table class="kv">
         <tr><th>Model A</th><td>Checkpoint CenterPoint train sẵn trên nuScenes. <b>Đúng chữ "pretrained" của đề</b>, làm mốc so sánh. Không dùng thương mại được vì nuScenes có license NC.</td></tr>
-        <tr><th>Model B</th><td>CenterPoint đội <b>tự train từ đầu</b> trên trainval. Bản quyền sạch, đưa dữ liệu công ty vào là train lại được. Đây là bản dùng được cho công ty.</td></tr>
+        <tr><th>Model B</th><td>CenterPoint đội <b>tự train từ đầu</b> trên trainval. Thứ có giá trị cho công ty là <b>pipeline train</b> (code + recipe + quy trình), không phải trọng số: train trên nuScenes thì trọng số B <b>cũng chỉ dùng phi thương mại</b>. Công ty chạy lại pipeline trên dữ liệu của mình là ra model dùng được.</td></tr>
         <tr><th>Chọn</th><td>Pilot dùng model nào có <b>chi phí sửa</b> thấp hơn (không chọn theo mAP). Chốt ở mốc 07/12.</td></tr>
       </table>
     </div>
@@ -113,11 +113,33 @@
     </div>
   </div>
 
+  <h3 class="mt">Vì sao vẫn dùng nuScenes dù không được dùng thương mại?</h3>
+  <div class="grid2">
+    <div class="card small">
+      <ul class="tight">
+        <li><b>Đề bài bắt buộc:</b> "Dữ liệu: nuScenes". Dự án là PoC học tập, đúng phạm vi phi thương mại mà license cho phép.</li>
+        <li><b>nuScenes chỉ đóng vai "dữ liệu công ty" để chứng minh pipeline.</b> Thứ bàn giao cho công ty là <b>code + quy trình</b>, không phải dữ liệu hay trọng số.</li>
+        <li>Mọi phần train và đọc dữ liệu đều đi qua <b>schema chung</b>, nên thay nguồn dữ liệu chỉ cần viết lại converter của M1.</li>
+        <li>Trọng số của cả Model A và B đều <b>không được đưa vào sản phẩm thương mại</b>. Điều này ghi rõ trong báo cáo.</li>
+      </ul>
+    </div>
+    <div class="card small">
+      <b>Khi lên production, công ty chọn 1 trong 3:</b>
+      <ol class="tight">
+        <li><b>Dữ liệu tự thu</b> (khuyến nghị): train lại bằng chính pipeline này, bắt đầu từ vòng lặp gán nhãn → sửa → train.</li>
+        <li><b>Dataset mở cho phép thương mại</b>: ví dụ PandaSet, Zenseact Open Dataset. <i>Phải kiểm tra lại điều khoản license trước khi dùng.</i></li>
+        <li><b>Mua license thương mại nuScenes</b> từ Motional.</li>
+      </ol>
+      <p class="muted">Lưu ý: KITTI, Waymo Open, Argoverse 2 cũng chỉ cho dùng phi thương mại.</p>
+    </div>
+  </div>
+
   <h3 class="mt">Mức sẵn sàng cho công ty: PoC/pilot đầy đủ quy trình → lộ trình lên production</h3>
   <div class="card">
     <table class="tbl small">
       <tr><th>Dự án đã có</th><th>Công ty cần bổ sung khi lên production</th></tr>
-      <tr><td>Tự host, bản quyền sạch (Model B), tái lập được (Docker, manifest, sha256)</td><td>Máy/cụm GPU nội bộ thay Kaggle, vì dữ liệu không được rời công ty</td></tr>
+      <tr><td>Tự host, tái lập được (Docker, manifest, sha256). Code toàn bộ license thương mại được (OpenPCDet Apache-2.0, CVAT MIT, code đội)</td><td>Máy/cụm GPU nội bộ thay Kaggle, vì dữ liệu không được rời công ty</td></tr>
+      <tr><td>Dữ liệu và trọng số từ nuScenes: <b>chỉ dùng học tập / nghiên cứu</b></td><td><b>Train lại trên dữ liệu của công ty</b> (hoặc dataset cho phép thương mại, hoặc mua license nuScenes thương mại). Pipeline giữ nguyên</td></tr>
       <tr><td>Model registry thủ công trên Kaggle Dataset</td><td>MLflow tự host, theo dõi thí nghiệm</td></tr>
       <tr><td>prelabel-service chạy bằng lệnh</td><td>Hàng đợi job / Nuclio trong CVAT, tự pre-label khi tạo task</td></tr>
       <tr><td>Pilot 5 người, 2 scene, crossover</td><td>Pilot lớn hơn, theo dõi chất lượng theo thời gian, cảnh báo khi model xuống cấp</td></tr>

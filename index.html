@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>T55Module · N1-01A Pre-label cuboid 3D</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div>
+      <div class="eyebrow">Đội A-055 · Đề tài N1-01A · Giảm thao tác tay</div>
+      <h1>Pre-label cuboid bằng model 3D pretrained</h1>
+      <p class="sub">CenterPoint / PointPillars → nhãn nháp trong CVAT 3D → người sửa và duyệt → đo thời gian, % giữ/sửa/xoá, IoU 3D. Dữ liệu nuScenes.</p>
+    </div>
+    <div class="countdown" id="countdown"></div>
+  </div>
+  <nav class="wrap tabs" id="tabs">
+    <a href="#overview">Tổng quan</a>
+    <a href="#modules">Module & hướng đi</a>
+    <a href="#choose">Chọn module</a>
+    <a href="#results">Kết quả chọn</a>
+    <a href="#plan">Kế hoạch</a>
+    <a href="#progress">Tiến độ</a>
+    <a href="#process">Quy trình & báo cáo</a>
+  </nav>
+</header>
+
+<main class="wrap">
+
+<!-- ============ TỔNG QUAN ============ -->
+<section id="overview" class="page">
+  <h2>Bài toán & cách đội làm</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Câu hỏi cần trả lời</h3>
+      <p>So với gán tay từ đầu, việc <b>sửa nhãn nháp do model sinh ra</b> giúp giảm bao nhiêu thao tác tay, và chất lượng nhãn cuối có giảm không?</p>
+      <table class="kv">
+        <tr><th>Chỉ số 1</th><td>Thời gian / cuboid: baseline (tay) → pilot (sửa nháp)</td></tr>
+        <tr><th>Chỉ số 2</th><td>% cuboid nháp được <b>giữ nguyên / sửa / xoá</b> (và số box phải thêm)</td></tr>
+        <tr><th>Chỉ số 3</th><td>IoU 3D so với ground truth nuScenes: nháp vs GT, nhãn cuối vs GT, gán tay vs GT</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>5 nguyên tắc "làm chuẩn như dự án công ty"</h3>
+      <ol class="tight">
+        <li><b>Không train từ đầu.</b> Chỉ inference bằng checkpoint pretrained, rồi tune ngưỡng trên split riêng.</li>
+        <li><b>Một nguồn chân lý.</b> Dùng 1 golden notebook và 1 checkpoint trong Kaggle Dataset chung (có sha256). Ai chạy lại cũng phải ra cùng kết quả.</li>
+        <li><b>Không rò rỉ dữ liệu.</b> Đo trên mini_val, tune trên mini_train, freeze config trước khi pilot.</li>
+        <li><b>So sánh công bằng.</b> Thiết kế crossover: mỗi người làm cả hai chế độ trên các frame khác nhau.</li>
+        <li><b>Có bằng chứng.</b> Task chỉ xong khi có PR được merge, DoD được tick và lệnh chạy lại được.</li>
+      </ol>
+    </div>
+  </div>
+
+  <h3 class="mt">Dây chuyền & ai phụ trách</h3>
+  <div class="pipeline" id="pipeline"></div>
+
+  <h3 class="mt">Hợp đồng dữ liệu (schema chung): M2, M3, M5 làm song song nhờ cái này</h3>
+  <div class="grid2">
+    <pre class="code">{
+  "meta": {
+    "source": "centerpoint | gt | cvat_final | manual",
+    "model": "openpcdet/cbgs_voxel0075_res3d_centerpoint",
+    "ckpt_sha256": "…", "config": "config_frozen.yaml",
+    "coord": "LIDAR_TOP", "created": "2026-12-05T10:00:00+07:00"
+  },
+  "frames": {
+    "&lt;sample_token&gt;": [
+      { "id": "p0001", "label": "car",
+        "x": 12.3, "y": -4.1, "z": -0.8,
+        "l": 4.5, "w": 1.9, "h": 1.6,
+        "yaw": 1.57, "score": 0.87 }
+    ]
+  }
+}</pre>
+    <div class="card">
+      <h3>Quy ước bắt buộc</h3>
+      <ul class="tight">
+        <li>Hệ toạ độ <b>LIDAR_TOP</b> của đúng sample, đơn vị mét.</li>
+        <li><code>x,y,z</code> là <b>tâm hộp</b>. <code>yaw</code> tính bằng radian, quay quanh trục z.</li>
+        <li><code>l</code> nằm dọc trục x khi yaw = 0, giống quy ước của CVAT. Lưu ý nuScenes lưu theo thứ tự <code>wlh</code>.</li>
+        <li>Khoá frame là <code>sample_token</code>. Tên file .pcd được ánh xạ qua <code>frames_map.csv</code>.</li>
+        <li>Label dùng tên class nuScenes (car, truck, bus, trailer, construction_vehicle, pedestrian, motorcycle, bicycle, traffic_cone, barrier) hoặc bộ gọn hơn đã chốt trong QĐ.</li>
+        <li>File data và checkpoint <b>không commit lên GitHub</b>. Để trong Kaggle Dataset, trên GitHub chỉ lưu đường dẫn và sha256.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout mt">
+    <b>Về chuyện train và GPU:</b> Đội không cần train. Chạy CenterPoint trên toàn bộ nuScenes-mini chỉ mất vài phút GPU Kaggle. Cái khó là <b>cài môi trường cho giống nhau</b>, nên cách làm là: M2 dựng golden notebook, những người khác <b>fork</b> notebook đó (không tự cài lại) để chạy kiểm tra chéo. Checkpoint và output đều đặt trong Kaggle Dataset chung, kèm manifest. Fine-tune trên mini <b>không nên làm</b>: dữ liệu quá ít, dễ overfit, và các scene mini_train đã nằm sẵn trong tập train của checkpoint.
+  </div>
+</section>
+
+<!-- ============ MODULES ============ -->
+<section id="modules" class="page">
+  <h2>5 module: vai trò, hướng đi, việc cụ thể</h2>
+  <p class="muted">Mỗi module tương ứng một vị trí như trong team công ty. Mỗi module có 2–3 hướng đi: hướng được ★ là hướng đội đề xuất. Người nhận module có quyền chọn hướng khác nhưng phải ghi lý do thành QĐ. <b>Ngoài module của mình, cả 5 người đều tham gia gán nhãn baseline và pilot (khoảng 3–4 giờ mỗi người).</b></p>
+  <div id="moduleList"></div>
+</section>
+
+<!-- ============ CHỌN ============ -->
+<section id="choose" class="page">
+  <h2>Chọn module</h2>
+  <div class="grid2">
+    <form id="chooseForm" class="card">
+      <label>Tên của bạn
+        <select name="name" required></select>
+      </label>
+      <label>GitHub handle
+        <input name="gh" placeholder="vd: tungduong" required pattern="[A-Za-z0-9-]+">
+      </label>
+      <div class="row2">
+        <label>Nguyện vọng 1
+          <select name="nv1" required></select>
+        </label>
+        <label>Nguyện vọng 2
+          <select name="nv2" required></select>
+        </label>
+      </div>
+      <label>Hướng đi muốn theo (cho NV1)
+        <select name="approach"></select>
+      </label>
+      <fieldset>
+        <legend>Tự chấm kỹ năng (1 = chưa biết · 5 = rất vững)</legend>
+        <div id="skillInputs"></div>
+      </fieldset>
+      <label>Số giờ có thể làm mỗi ngày đến 13/12
+        <select name="hours">
+          <option>1–2h</option><option selected>2–3h</option><option>3–4h</option><option>&gt;4h</option>
+        </select>
+      </label>
+      <label>Ghi chú (đã làm gì liên quan, ngày bận…)
+        <textarea name="note" rows="3"></textarea>
+      </label>
+      <button type="submit" class="btn primary">Gửi lựa chọn (mở GitHub Issue)</button>
+      <p class="muted small">Bấm nút sẽ mở trang tạo Issue trên repo đội <span class="repo"></span>, nội dung đã điền sẵn. Bạn chỉ cần bấm <b>Submit new issue</b>. Muốn đổi lựa chọn thì gửi lại, hệ thống lấy bản mới nhất.</p>
+    </form>
+    <div class="card">
+      <h3>Gợi ý chọn</h3>
+      <div id="fitHint" class="muted">Chấm kỹ năng ở bên trái, phần này sẽ gợi ý module hợp với bạn.</div>
+      <h3 class="mt">Xem trước nội dung Issue</h3>
+      <pre class="code small" id="issuePreview"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ============ KẾT QUẢ ============ -->
+<section id="results" class="page">
+  <h2>Kết quả chọn module <button class="btn ghost" data-refresh>↻ Tải lại</button></h2>
+  <p class="muted">Dữ liệu đọc trực tiếp từ các Issue có tiêu đề <code>[Chọn module]</code> trong repo đội.</p>
+  <div id="resultsBox" class="card">Đang tải…</div>
+  <h3 class="mt">Phương án phân công đề xuất (tự động)</h3>
+  <p class="muted">Điểm = nguyện vọng (NV1 = 6, NV2 = 3) + điểm trung bình các kỹ năng mà module cần. Hệ thống thử mọi cách xếp và chọn cách có tổng điểm cao nhất. Đây chỉ là gợi ý: lead chốt cuối cùng và ghi thành QĐ.</p>
+  <div id="assignBox" class="card">—</div>
+</section>
+
+<!-- ============ KẾ HOẠCH ============ -->
+<section id="plan" class="page">
+  <h2>Kế hoạch 02/12 → 13/12</h2>
+  <div class="card"><table class="tbl" id="milestones"></table></div>
+  <h3 class="mt">Task theo module (bấm để tạo Issue có sẵn DoD)</h3>
+  <p class="muted">Lead bấm <b>Tạo issue</b> cho từng task sau khi chốt phân công, rồi gán người phụ trách trên GitHub. Tiêu đề theo dạng <code>[M2.1] …</code> để tab Tiến độ tự nhận ra.</p>
+  <div id="taskPlan"></div>
+</section>
+
+<!-- ============ TIẾN ĐỘ ============ -->
+<section id="progress" class="page">
+  <h2>Tiến độ theo module <button class="btn ghost" data-refresh>↻ Tải lại</button></h2>
+  <div id="progressBox">Đang tải…</div>
+  <div class="grid2 mt">
+    <div class="card"><h3>Pull request gần đây</h3><div id="prBox">…</div></div>
+    <div class="card"><h3>Commit gần đây (main)</h3><div id="commitBox">…</div></div>
+  </div>
+</section>
+
+<!-- ============ QUY TRÌNH ============ -->
+<section id="process" class="page">
+  <h2>Quy trình làm việc</h2>
+  <div class="grid2">
+    <div class="card">
+      <h3>Luồng một task</h3>
+      <ol class="tight">
+        <li>Lead tạo Issue <code>[Mx.y]</code> (có DoD) và assign người làm.</li>
+        <li>Người làm tạo branch <code>mx/x.y-ten-ngan</code>, ví dụ <code>m3/3.3-import-prelabel</code>.</li>
+        <li>Commit nhỏ, message bắt đầu bằng <code>[M3.3]</code>.</li>
+        <li>Mở PR có ghi <code>Closes #số-issue</code>. Mô tả gồm: đã làm gì, <b>lệnh để chạy lại</b>, ảnh hoặc số liệu làm bằng chứng.</li>
+        <li><b>Người khác module</b> review PR (không tự review). Reviewer chạy lại lệnh và tick DoD.</li>
+        <li>Merge, Issue tự đóng, tab Tiến độ tự cập nhật.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3>Cấu trúc thư mục trong repo A-055</h3>
+<pre class="code small">source-tool/prelabel-pipeline/
+├── README.md          ← cách chạy end-to-end
+├── schema/            ← pred.schema.json + ví dụ
+├── data/              ← M1: nus2pcd.py, make_splits.py, export_gt.py
+├── inference/         ← M2: golden_notebook.ipynb, config_frozen.yaml
+├── cvat/              ← M3: setup/, create_task.py, import_prelabel.py, export_final.py
+├── experiment/        ← M4: protocol.md, guideline.md, time_log_template.csv
+├── eval/              ← M5: eval3d.py, tests/, analysis.ipynb
+└── splits/            ← tune.txt, pilot_X.txt, pilot_Y.txt
+reports/               ← báo cáo cuối, slide
+nhat-ky-tuan/          ← báo cáo tiến độ T5 / CN</pre>
+    </div>
+  </div>
+
+  <div class="grid2 mt">
+    <div class="card">
+      <h3>Lead kiểm tra bài làm thế nào</h3>
+      <ul class="tight">
+        <li><b>Theo bằng chứng, không theo lời báo:</b> PR đã merge, DoD được tick, lệnh chạy lại cho ra đúng kết quả.</li>
+        <li>Kiểm tra mốc <b>T5 và CN</b>: so issue tới hạn với issue đã đóng. Việc nào trễ thì ghi lý do và kế hoạch bù vào báo cáo.</li>
+        <li>Kiểm tra tích hợp: M1, M2, M3, M5 có đọc và ghi đúng schema chung không. Chạy pipeline end-to-end trên 1 frame mỗi lần có mốc.</li>
+        <li>Có thể nhờ Claude: clone repo, đọc PR, chạy test, rồi đối chiếu DoD từng người.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Báo cáo tiến độ (T5 & CN, trước 12h)</h3>
+      <label>Chọn kỳ báo cáo <select id="reportSel"></select></label>
+      <button class="btn primary" id="genReport">Tạo bản nháp báo cáo từ GitHub</button>
+      <button class="btn ghost" id="copyReport">Copy</button>
+      <p class="muted small">Bản nháp được tạo từ trạng thái các Issue. Lead bổ sung phần vướng mắc rồi lưu vào <code>nhat-ky-tuan/</code>.</p>
+    </div>
+  </div>
+  <pre class="code small mt" id="reportOut">(bấm "Tạo bản nháp…")</pre>
+</section>
+
+</main>
+<footer class="wrap muted small">T55Module · dữ liệu tiến độ lấy trực tiếp từ GitHub API (không cần đăng nhập, giới hạn 60 lượt/giờ/IP, có cache 5 phút).</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

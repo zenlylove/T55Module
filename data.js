@@ -1,0 +1,298 @@
+// ===== Cấu hình & nội dung dự án N1-01A — sửa ở đây, trang tự cập nhật =====
+window.T55 = {
+  REPO: "AI20K-Build-Phase-Cohort-5/A-055",
+  DEADLINE: "2026-12-13",
+  MEMBERS: [
+    "Phạm Vũ Tùng Dương",
+    "Nguyễn Thanh Thản",
+    "Phạm Trần Anh",
+    "Phạm Hoàng Minh",
+    "Phạm Hữu Minh",
+  ],
+
+  SKILLS: {
+    py: "Python / viết script",
+    ops: "Linux · Docker · Kaggle/Colab",
+    dl: "Deep learning · PyTorch",
+    geo: "Hình học 3D · point cloud",
+    anno: "CVAT & gán nhãn",
+    ana: "Phân tích số liệu · thống kê",
+    comm: "Viết tài liệu · trình bày",
+  },
+
+  // Mốc báo cáo bắt buộc: Thứ 5 và Chủ nhật, trước 12:00
+  REPORTS: [
+    { date: "2026-12-03", label: "Báo cáo #1 · T5 03/12" },
+    { date: "2026-12-06", label: "Báo cáo #2 · CN 06/12" },
+    { date: "2026-12-10", label: "Báo cáo #3 · T5 10/12" },
+    { date: "2026-12-13", label: "Báo cáo cuối · CN 13/12 (nộp dự án)" },
+  ],
+
+  MODULES: [
+    {
+      id: "M1",
+      name: "Dữ liệu nuScenes & chuẩn hoá đầu vào",
+      role: "Data Engineer",
+      color: "#2563eb",
+      difficulty: 2,
+      hours: "10–14h",
+      skills: ["py", "ops", "geo"],
+      mission:
+        "Bảo đảm cả đội dùng cùng một bộ dữ liệu, cùng danh sách frame và cùng hệ toạ độ. Module này sai thì mọi số liệu phía sau đều sai.",
+      inputs: "nuScenes v1.0-mini (bản gốc)",
+      outputs: "Kaggle Dataset chung · file .pcd cho CVAT · splits/*.txt · gt.json (theo schema chung)",
+      approaches: [
+        {
+          name: "A. nuScenes-mini, đánh giá trên mini_val",
+          rec: true,
+          desc:
+            "Dùng 10 scene của bản mini. Phần đo IoU và pilot lấy frame từ 2 scene mini_val (scene-0103, scene-0916), vì các scene mini_train nằm trong tập train của checkpoint pretrained, đo trên đó sẽ cho số đẹp giả.",
+          pros: "Nhẹ (~4 GB), tải nhanh, số liệu trung thực",
+          cons: "Pilot chỉ có khoảng 80 keyframe, nhưng vẫn đủ cho 5 người",
+        },
+        {
+          name: "B. Lấy thêm một phần trainval",
+          desc: "Tải thêm vài blob của tập val đầy đủ để có nhiều scene hơn.",
+          pros: "Mẫu đa dạng hơn",
+          cons: "Mỗi blob hàng chục GB, không cần thiết trong 11 ngày",
+        },
+      ],
+      decisions: [
+        "Hiển thị trên CVAT 1 sweep (thưa, đúng thời điểm) hay gộp nhiều sweep (dày hơn nhưng vật đang chạy bị nhoè)? Chốt cùng M4 và ghi thành QĐ.",
+        "Bán kính gán nhãn (đề xuất ≤ 40 m) và danh sách class trong phạm vi.",
+      ],
+      risks: [
+        "Đăng ký tài khoản nuScenes cần chờ duyệt, nên đăng ký ngay hôm nay.",
+        "File .pcd.bin của nuScenes có 5 trường (x, y, z, intensity, ring), phải đổi sang .pcd để CVAT đọc được.",
+        "Dữ liệu có license phi thương mại (CC BY-NC-SA), không đẩy dữ liệu gốc lên GitHub.",
+      ],
+      tasks: [
+        { id: "M1.1", title: "Tải nuScenes-mini lên Kaggle Dataset chung của đội", due: "2026-12-03",
+          dod: ["Kaggle Dataset private đã share cho cả 5 người", "Notebook load bằng nuscenes-devkit ra 10 scene / 404 sample", "Ghi checksum các file vào README"] },
+        { id: "M1.2", title: "Script đổi keyframe LiDAR sang .pcd kèm ảnh camera (related_images)", due: "2026-12-04",
+          dod: ["Chạy 1 lệnh ra được thư mục pointcloud/ và related_images/", "Mở trên CVAT local thấy point cloud và 6 ảnh camera", "Code nằm trong source-tool/, không commit dữ liệu"] },
+        { id: "M1.3", title: "Chia split cố định: tune / pilot-X / pilot-Y", due: "2026-12-04",
+          dod: ["splits/tune.txt lấy từ mini_train; pilot-X và pilot-Y lấy từ mini_val", "Có seed cố định, chạy lại ra đúng danh sách cũ", "M4 duyệt số frame mỗi split"] },
+        { id: "M1.4", title: "Xuất ground truth sang hệ LiDAR theo schema chung (gt.json)", due: "2026-12-05",
+          dod: ["Box đổi từ hệ global sang hệ LIDAR_TOP", "Đổi đúng thứ tự wlh của nuScenes sang l, w, h", "M5 chạy gt-vs-gt ra IoU = 1.0"] },
+      ],
+    },
+    {
+      id: "M2",
+      name: "Chạy model 3D pretrained & chuẩn hoá suy luận",
+      role: "ML Engineer",
+      color: "#7c3aed",
+      difficulty: 4,
+      hours: "14–18h",
+      skills: ["dl", "ops", "py"],
+      mission:
+        "Có một notebook mà ai chạy lại cũng ra cùng kết quả. Model sinh cuboid nháp với cấu hình đã tune và freeze trước khi bắt đầu pilot.",
+      inputs: "Dữ liệu từ M1 · hàm chi phí sửa từ M5",
+      outputs: "Golden notebook · pred_raw.json / pred_pilot.json · config_frozen.yaml · manifest (env, sha256 checkpoint)",
+      approaches: [
+        {
+          name: "A. OpenPCDet + CenterPoint (checkpoint nuScenes)",
+          rec: true,
+          desc: "Model zoo có sẵn checkpoint CenterPoint train trên nuScenes. Đề tài gợi ý đúng model này.",
+          pros: "Chất lượng tốt, đúng miền dữ liệu, đúng đề bài",
+          cons: "Phải build CUDA ops và spconv trên Kaggle, mất khoảng 15–20 phút mỗi lần",
+        },
+        {
+          name: "B. MMDetection3D + CenterPoint/PointPillars",
+          desc: "Có API inference đơn giản, config rõ ràng.",
+          pros: "Code inference ngắn",
+          cons: "Rất kén phiên bản mmcv/torch, dễ hỏng khi Colab đổi image",
+        },
+        {
+          name: "C. Dự phòng: PointPillars KITTI chạy CPU (code Day14)",
+          desc: "Model đã chạy được ở Day14. Dùng khi A và B gặp sự cố, hoặc làm đối chứng so sánh độ lệch miền dữ liệu.",
+          pros: "Chắc chắn chạy, không cần GPU",
+          cons: "Train trên KITTI (64 tia, 3 lớp, chỉ nhìn phía trước) nên chất lượng trên nuScenes kém",
+        },
+      ],
+      decisions: [
+        "KHÔNG train từ đầu. Chỉ inference bằng checkpoint pretrained, rồi tune ngưỡng trên split tune.",
+        "Chỉ M2 giữ golden notebook. Checkpoint để trong Kaggle Dataset chung, kèm sha256.",
+        "Config phải freeze (commit) TRƯỚC khi pilot. Sau đó không chỉnh nữa để tránh rò rỉ thông tin.",
+      ],
+      risks: [
+        "Mỗi tài khoản Kaggle có khoảng 30 giờ GPU/tuần. Chạy bản mini chỉ mất vài phút nên GPU không phải nút thắt, nút thắt là cài đặt môi trường.",
+        "Model dùng 10 sweep (cửa sổ khoảng 0,5 s) trong khi người gán chỉ nhìn keyframe, nên cần ghi lại để giải thích các chỗ lệch.",
+      ],
+      tasks: [
+        { id: "M2.1", title: "Golden notebook: cài framework, nạp checkpoint, chạy 1 sample", due: "2026-12-04",
+          dod: ["Notebook Kaggle chạy từ đầu đến cuối không lỗi", "Ghi version torch/cuda/framework, commit framework, sha256 checkpoint", "Một người khác fork chạy lại thành công"] },
+        { id: "M2.2", title: "Chạy toàn bộ keyframe mini, xuất pred_raw.json", due: "2026-12-05",
+          dod: ["Đúng schema chung, hệ LiDAR, có score và label", "Ghi thời gian suy luận/frame", "Ảnh BEV đè lên GT ở 3 frame để kiểm tra nhanh"] },
+        { id: "M2.3", title: "Tune ngưỡng trên split tune và freeze config", due: "2026-12-07",
+          dod: ["Bảng sweep score_thr theo class × min_points × bán kính", "Chọn config theo chi phí sửa (hàm của M5)", "config_frozen.yaml được commit trước khi pilot"] },
+        { id: "M2.4", title: "Xuất pred_pilot.json cho pilot-X và pilot-Y", due: "2026-12-07",
+          dod: ["Chạy bằng config đã freeze", "Có manifest đi kèm", "Bàn giao cho M3 import"] },
+      ],
+    },
+    {
+      id: "M3",
+      name: "Cầu nối CVAT local: tạo task, đẩy nhãn nháp, xuất kết quả",
+      role: "Integration / Tooling Engineer",
+      color: "#db2777",
+      difficulty: 4,
+      hours: "14–18h",
+      skills: ["py", "geo", "ops"],
+      mission:
+        "Dùng một lệnh để tạo task 3D và đẩy cuboid nháp vào CVAT. Dùng một lệnh để lấy nhãn đã sửa ra lại đúng schema. Phải kiểm tra round-trip không mất độ chính xác.",
+      inputs: ".pcd từ M1 · pred_*.json từ M2 · gt.json từ M1",
+      outputs: "Hướng dẫn và script CVAT local · create_task.py · import_prelabel.py · export_final.py · final_*.json",
+      approaches: [
+        {
+          name: "A. cvat-sdk Python (giống vf_cvat.py ở Day14)",
+          rec: true,
+          desc: "Tạo task từ zip pointcloud/ + related_images/, rồi đẩy cuboid dạng shape qua update_annotations.",
+          pros: "Đội đã làm được ở Day14, tự động hoàn toàn",
+          cons: "Cần nắm chắc format points 16 giá trị của CVAT",
+        },
+        {
+          name: "B. Xuất file Kitti Raw / Datumaro 3D rồi import qua giao diện",
+          desc: "Không gọi API, chỉ sinh file rồi upload.",
+          pros: "Không cần biết SDK",
+          cons: "Hay lỗi định dạng, thao tác tay, khó lặp lại cho 5 người",
+        },
+        {
+          name: "C. Nuclio serverless: CVAT tự gọi model",
+          desc: "Đóng model thành function trong CVAT (bonus Day14).",
+          pros: "Demo ấn tượng",
+          cons: "Rủi ro cao, cần GPU cục bộ. Chỉ làm nếu dư thời gian sau ngày 10/12",
+        },
+      ],
+      decisions: [
+        "Cố định một phiên bản CVAT cho cả đội. Người lead viết hoặc duyệt script dựng CVAT local.",
+        "Cuboid đẩy vào phải là Shape, không dùng Track, vì Track không được xuất ra.",
+        "Mỗi box nháp mang thuộc tính pre_id và score để M5 lần lại được box đó đã bị sửa hay bị xoá.",
+      ],
+      risks: [
+        "CVAT cần points = [x,y,z, 0,0,yaw, l,w,h] cộng thêm 7 số 0. nuScenes lưu kích thước theo thứ tự wlh, đổi nhầm là box bị xoay 90°.",
+        "Box nuScenes nằm ở hệ global, phải đổi sang hệ LIDAR_TOP của đúng sample.",
+      ],
+      tasks: [
+        { id: "M3.1", title: "Script và hướng dẫn dựng CVAT local cho cả đội", due: "2026-12-04",
+          dod: ["5/5 máy mở được localhost:8080 và tạo được task 3D", "Ghi rõ phiên bản CVAT và cấu hình cho máy yếu"] },
+        { id: "M3.2", title: "create_task.py: đóng gói và tạo task 3D theo split", due: "2026-12-05",
+          dod: ["Một lệnh tạo task cho một split, đặt tên theo quy ước", "Bộ label khớp bộ class đã chốt", "Không tạo task trùng tên"] },
+        { id: "M3.3", title: "import_prelabel.py kèm test round-trip", due: "2026-12-06",
+          dod: ["Import gt.json, export ra, sai số < 1 cm và < 0,1°", "Thuộc tính pre_id và score có trên mỗi box", "Chụp ảnh màn hình box khớp với point cloud"] },
+        { id: "M3.4", title: "export_final.py và tạo task pilot cho từng người", due: "2026-12-07",
+          dod: ["final_*.json đúng schema chung", "Cảnh báo khi có Track", "Đủ task baseline và pilot cho 5 người theo lịch crossover"] },
+      ],
+    },
+    {
+      id: "M4",
+      name: "Thiết kế thử nghiệm, guideline & đo thời gian",
+      role: "Annotation Ops / QA Lead",
+      color: "#ea580c",
+      difficulty: 3,
+      hours: "12–16h (chưa tính giờ gán nhãn)",
+      skills: ["anno", "comm", "ana"],
+      mission:
+        "Bảo đảm phép so sánh baseline với pilot là công bằng. Cùng loại frame, cùng guideline, cách đo thời gian đáng tin. Đây là phần quyết định số liệu cuối có thuyết phục hay không.",
+      inputs: "splits từ M1 · task CVAT từ M3",
+      outputs: "Protocol thử nghiệm (QĐ) · guideline sửa nhãn · time_log.csv · backlog edge case",
+      approaches: [
+        {
+          name: "A. Thiết kế crossover + telemetry tự động",
+          rec: true,
+          desc:
+            "Chia đội thành 2 nhóm. Nhóm 1 gán tay pilot-X và sửa nhãn nháp pilot-Y, nhóm 2 làm ngược lại. Như vậy mỗi người đều làm cả hai chế độ trên frame khác nhau, giảm được sai lệch do quen frame. Thời gian đo bằng userscript telemetry ở Day14.",
+          pros: "Công bằng, đo chính xác, giống cách làm A/B test thật",
+          cons: "Phải cài Tampermonkey và thống nhất cách bật/tắt",
+        },
+        {
+          name: "B. Bấm giờ thủ công theo frame",
+          desc: "Ghi giờ bắt đầu và kết thúc mỗi frame vào CSV hoặc Google Sheet.",
+          pros: "Đơn giản, ai cũng làm được",
+          cons: "Sai số vài giây, dễ quên bấm. Nên dùng làm phương án dự phòng cho A",
+        },
+      ],
+      decisions: [
+        "Số frame mỗi người cho mỗi chế độ (gợi ý 5 frame tay + 5 frame sửa, bán kính ≤ 40 m).",
+        "Định nghĩa 'thời gian/cuboid' = thời gian thao tác thực / số cuboid cuối cùng của frame.",
+        "Anchoring bias: người sửa dễ giữ lại box nháp sai. Vì vậy phải so cả nhãn cuối với GT.",
+      ],
+      risks: [
+        "Gán tay 1 frame nuScenes đông xe có thể mất 15–30 phút, nên giới hạn bán kính và class ngay từ đầu.",
+        "Cả 5 người đều phải gán nhãn khoảng 3–4 giờ. Mỗi người cần dành thời gian cho việc này ngoài module của mình.",
+      ],
+      tasks: [
+        { id: "M4.1", title: "Protocol thử nghiệm crossover, ghi thành QĐ", due: "2026-12-04",
+          dod: ["Ghi rõ nhóm, split, số frame, bán kính, class, cách đo", "Lead duyệt, ghi QĐ-xxx vào so-quyet-dinh.md"] },
+        { id: "M4.2", title: "Guideline gán và sửa cuboid cho nuScenes", due: "2026-12-04",
+          dod: ["Quy tắc khi nào giữ / sửa / xoá / thêm box", "Ảnh minh hoạ ca đúng và ca sai", "Thống nhất ngưỡng sửa với M5"] },
+        { id: "M4.3", title: "Công cụ đo thời gian và file time_log.csv mẫu", due: "2026-12-05",
+          dod: ["Hướng dẫn cài userscript telemetry", "Mẫu CSV dự phòng: người, frame, chế độ, bắt đầu, kết thúc, số cuboid", "Chạy thử 1 frame"] },
+        { id: "M4.4", title: "Điều phối vòng baseline (gán tay)", due: "2026-12-06",
+          dod: ["5/5 người xong frame gán tay của mình", "Thu đủ log thời gian", "Ghi edge case vào problem-backlog.md"] },
+        { id: "M4.5", title: "Điều phối vòng pilot (sửa nhãn nháp) và kiểm tra chéo", due: "2026-12-09",
+          dod: ["5/5 người xong frame pilot", "Review chéo 20% số frame, không ai tự review frame của mình", "Thu đủ log và export"] },
+      ],
+    },
+    {
+      id: "M5",
+      name: "Đánh giá, số liệu & báo cáo",
+      role: "Data Analyst / Evaluation Engineer",
+      color: "#059669",
+      difficulty: 3,
+      hours: "12–16h",
+      skills: ["ana", "py", "comm"],
+      mission:
+        "Biến dữ liệu thành kết luận: pre-label nhanh hơn bao nhiêu, chất lượng có giảm không, và có độ tin cậy kèm theo. Đây là phần giám khảo đọc kỹ nhất.",
+      inputs: "gt.json (M1) · pred_*.json (M2) · final_*.json (M3) · time_log (M4)",
+      outputs: "eval3d.py có test · bảng số liệu · biểu đồ · báo cáo cuối · slide",
+      approaches: [
+        {
+          name: "A. Tự viết IoU 3D bằng shapely, ghép cặp Hungarian",
+          rec: true,
+          desc: "IoU 3D = diện tích giao trên BEV (đa giác xoay quanh trục z) × phần chồng theo chiều cao, chia cho thể tích hợp. Ghép cặp box bằng scipy linear_sum_assignment.",
+          pros: "Minh bạch, chạy CPU, viết unit test dễ",
+          cons: "Chậm hơn bản GPU, nhưng dữ liệu nhỏ nên không đáng kể",
+        },
+        {
+          name: "B. Dùng hàm có sẵn (OpenPCDet iou3d / pytorch3d)",
+          desc: "Gọi kernel IoU của framework.",
+          pros: "Nhanh, đã được kiểm chứng",
+          cons: "Phụ thuộc GPU và môi trường cài đặt, khó chạy trên máy cá nhân",
+        },
+      ],
+      decisions: [
+        "Ngưỡng phân loại (đề xuất theo Day14): ghép cặp khi BEV IoU ≥ 0,3. Box ghép được tính là 'sửa' nếu sai lớp, tâm lệch > 0,3 m, một kích thước lệch > 0,2 m hoặc yaw lệch > 10°. Còn lại là 'giữ nguyên'.",
+        "Báo cáo kèm khoảng tin cậy (bootstrap) vì mẫu nhỏ. Không viết kiểu 'tiết kiệm X giờ công' khi chỉ có 5 người.",
+      ],
+      risks: [
+        "Đề yêu cầu IoU 3D, còn metric chính thức của nuScenes dùng khoảng cách tâm (mAP/NDS). Báo cáo IoU 3D là chính, NDS chỉ ghi thêm để tham khảo.",
+      ],
+      tasks: [
+        { id: "M5.1", title: "eval3d.py: IoU 3D + ghép cặp + unit test", due: "2026-12-05",
+          dod: ["Test: box trùng nhau ra 1.0; lệch nửa chiều dài ra 1/3; không chạm nhau ra 0", "Chạy gt-vs-gt (M1) ra 1.0"] },
+        { id: "M5.2", title: "Phân loại giữ / sửa / xoá / thêm và hàm chi phí sửa", due: "2026-12-06",
+          dod: ["Ngưỡng được ghi thành QĐ", "Có hàm cost cho M2 dùng khi tune", "Test trên dữ liệu giả có kết quả biết trước"] },
+        { id: "M5.3", title: "Tính toàn bộ chỉ số baseline → pilot", due: "2026-12-10",
+          dod: ["Thời gian/cuboid (trung vị + bootstrap CI)", "% giữ/sửa/xoá theo class và theo khoảng cách", "IoU 3D: nháp vs GT, nhãn cuối vs GT, gán tay vs GT"] },
+        { id: "M5.4", title: "Báo cáo cuối, slide và dashboard kết quả", due: "2026-12-12",
+          dod: ["Báo cáo có phần giới hạn và rủi ro", "Có biểu đồ và ảnh minh hoạ ca tốt / ca xấu", "Cả đội đọc duyệt trước 22h ngày 12/12"] },
+      ],
+    },
+  ],
+
+  // Mốc chung (lead theo dõi)
+  MILESTONES: [
+    { date: "2026-12-02", what: "Mở trang chọn module. Mọi người gửi lựa chọn trước 22h", who: "Cả đội" },
+    { date: "2026-12-03", what: "Lead chốt phân công, tạo issue cho từng task. 🟥 Báo cáo #1 trước 12h", who: "Lead" },
+    { date: "2026-12-04", what: "Dữ liệu và CVAT local sẵn sàng, golden notebook chạy, protocol và guideline được duyệt", who: "M1 · M2 · M3 · M4" },
+    { date: "2026-12-05", what: "pred_raw.json, gt.json, eval3d.py xong. Bắt đầu vòng baseline (gán tay)", who: "M1 · M2 · M5 · cả đội" },
+    { date: "2026-12-06", what: "Round-trip CVAT pass, baseline xong. 🟥 Báo cáo #2 trước 12h", who: "M3 · M4" },
+    { date: "2026-12-07", what: "Freeze config, xuất pred_pilot, tạo task pilot", who: "M2 · M3" },
+    { date: "2026-12-08", what: "Vòng pilot: cả đội sửa nhãn nháp", who: "Cả đội" },
+    { date: "2026-12-09", what: "Xong pilot, review chéo, export final", who: "M4 · M3" },
+    { date: "2026-12-10", what: "Ra số liệu đầy đủ. 🟥 Báo cáo #3 trước 12h", who: "M5" },
+    { date: "2026-12-11", what: "Viết báo cáo, làm slide, quay video demo", who: "M5 + cả đội" },
+    { date: "2026-12-12", what: "Freeze code 22h, cả đội đọc duyệt báo cáo", who: "Lead" },
+    { date: "2026-12-13", what: "🟥 Nộp dự án và báo cáo cuối trước 12h", who: "Lead" },
+  ],
+};

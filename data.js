@@ -89,7 +89,7 @@ window.T55 = {
           dod: ["5/5 máy mở được CVAT local", "Một lệnh cài xong"] },
         { id: "M1.6", status: "done", note: "0,44 → 0,31 s/iter (1 luồng/worker + AMP). infer_raw.py: 0,04–0,11 s/frame", title: "Đo tốc độ train/infer, tối ưu", due: "2026-12-03",
           dod: ["Bảng giờ máy + chi phí", "Ghi QĐ"] },
-        { id: "M1.7", status: "doing", note: "Đã chạy 3 model trên 2.185 frame val (56 scene) + pilot. F1 sơ bộ: Pillar 0,761 · VoxelNeXt 0,793 · TransFusion-L 0,814. Còn: mAP/NDS bằng devkit, CenterPoint voxel 0.075 (chờ tải tay)", title: "V0 + V1: chạy detector pretrained trên calib + test + pilot, kiểm sanity mAP/NDS bằng devkit", due: "2026-12-05",
+        { id: "M1.7", status: "doing", note: "Đã chạy 3 model trên 2.185 frame val (56 scene) + pilot. F1 sơ bộ: Pillar 0,761 · VoxelNeXt 0,793 · TransFusion-L 0,814. devkit TransFusion-L mAP 0,651 / NDS 0,702 (khớp số công bố). 03/12: máy Vast bị xoá, mất file preds → chạy lại trên máy mới", title: "V0 + V1: chạy detector pretrained trên calib + test + pilot, kiểm sanity mAP/NDS bằng devkit", due: "2026-12-05",
           dod: ["mAP/NDS lệch ≤ 1–2 điểm so với model zoo (lệch nhiều → dừng, tìm lỗi toạ độ/sweep)", "Box thô ghi cfg + sha256 checkpoint, resume được", "Bàn giao file box thô (Kaggle)"] },
         { id: "M1.8", status: "done", note: "4 bản TTA × 3 model trên val + pilot (24 file). Lật cả điểm trước voxel hoá; kiểm trên pilot: F1 4 bản lệch ≤ 0,01", title: "V2: TTA lật x, y, xy (4 lượt) cho từng model, biến đổi ngược box", due: "2026-12-05",
           dod: ["Unit test: biến đổi rồi biến đổi ngược GT = GT", "Lật cả keyframe và sweeps trước khi voxel hoá (mọi loại config)", "Box TTA có nhãn nguồn để M2 ghép"] },

@@ -97,7 +97,7 @@ window.T55 = {
           dod: ["Nhãn keep / fix / fp trên calib, GroupKFold theo scene", "AUROC, Brier, biểu đồ reliability so với chỉ dùng score gốc", "Không dùng test / pilot"] },
         { id: "M1.10", status: "todo", title: "Ngưỡng theo class tối thiểu chi phí sửa + cờ review (p_keep < 0,8) → thresholds.yaml", due: "2026-12-07",
           dod: ["Sinh tự động, cập nhật lại khi có t_add/t_fix/t_del từ warm-up", "Trên test: chi phí sửa mô phỏng thấp hơn ngưỡng cố định 0,3"] },
-        { id: "M1.11", status: "doing", note: "4 epoch xong (F1 0,722; pretrained 20 epoch: 0,761). Đang train tiếp đến 20 epoch, dự kiến xong ~14:30 04/12. Không dùng làm nhãn", title: "Model B: train lại ngắn để chứng minh pipeline train lại (+ fine-tune detector chỉ khi có lỗi hệ thống, hỏi trước)", due: "2026-12-06",
+        { id: "M1.11", status: "done", note: "Bản chính thức: 4 epoch, F1 0,722 (pretrained 20 epoch: 0,761). Train tiếp đến 20 epoch đã tạm dừng ở ~epoch 5,8, resume được. Không dùng làm nhãn", title: "Model B: train lại ngắn để chứng minh pipeline train lại (+ fine-tune detector chỉ khi có lỗi hệ thống, hỏi trước)", due: "2026-12-06",
           dod: ["Checkpoint + manifest (config, commit, sha256)", "So sánh trung thực với pretrained trên test, không dùng làm nhãn"] },
       ],
     },
